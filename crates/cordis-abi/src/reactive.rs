@@ -101,6 +101,7 @@ struct Subscription {
     released: Mutex<Option<Result<()>>>,
 }
 pub(crate) struct Reactive {
+    interfaces: cordis_host::reference::Interfaces,
     entries: Mutex<Registry>,
     callbacks: Arc<Semaphore>,
     terminals: Arc<Semaphore>,
@@ -120,6 +121,7 @@ impl Reactive {
             .unwrap_or(Semaphore::MAX_PERMITS)
             .min(caps.max_contexts.unwrap_or(Semaphore::MAX_PERMITS));
         Self {
+            interfaces: Default::default(),
             entries: Mutex::default(),
             callbacks: Arc::new(Semaphore::new(callbacks)),
             terminals: Arc::new(Semaphore::new(
@@ -233,24 +235,23 @@ impl Router {
         if matches!(operation, 9..=11) {
             let ctx = self.context(grant)?;
             let instance = self.instance.clone();
+            let router = self.clone();
             let value = ctx
                 .operation(move |ctx| async move {
                     let result: Result<Payload> = async {
                         let control = &args.control;
                         match operation {
-                            9 => {
-                                let descriptor =
-                                    cordis_contract::portable::decode(&control["interface"])
-                                        .map_err(Error::InvalidInput)?;
-                                cordis_host::reference::export(
+                            9 => router
+                                .reactive
+                                .interfaces
+                                .publish(
                                     &ctx,
-                                    descriptor,
+                                    &control["interface"],
                                     Arc::new(crate::references::Object { instance, callback }),
                                 )
                                 .await
-                                .map(|key| json!(key).into())
-                                .map_err(Error::from)
-                            }
+                                .map(Payload::from)
+                                .map_err(Error::from),
                             10 => {
                                 let field = |key: &str| {
                                     control[key].as_str().ok_or_else(|| {

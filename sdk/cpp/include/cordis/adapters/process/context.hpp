@@ -1,5 +1,6 @@
 #pragma once
 #include <cordis/core/retention.hpp>
+#include <cordis/core/interface.hpp>
 #include "wire.hpp"
 #include <algorithm>
 #include <cordis/core/error.hpp>
@@ -42,6 +43,7 @@ class Context;
 // keys.
 class ReferenceRegistry {
 public:
+  cordis::detail::InterfaceBindings interfaces;
   using Callback = std::function<Async<Payload>(Context, Payload)>;
 
 private:
@@ -223,7 +225,7 @@ public:
     frame->references = std::move(references);
   }
   Async<std::string>
-  reference_export(Value descriptor,
+  reference_export(InterfaceDescriptor descriptor,
                    ReferenceRegistry::Callback callback) const;
   Async<Message> reference_invoke(std::string key, std::string digest,
                                   std::string method, Message args) const;

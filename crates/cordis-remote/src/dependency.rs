@@ -12,6 +12,7 @@ use std::{
 use cordis_host::Dependency;
 
 pub(crate) struct Router {
+    interfaces: cordis_host::reference::Interfaces,
     dependencies: BTreeMap<String, Dependency>,
     scopes: Mutex<BTreeMap<String, Context>>,
     effects: crate::effects::Effects,
@@ -46,39 +47,39 @@ impl Router {
             command,
             "reference_export" | "reference_invoke" | "reference_dispose"
         ) {
-            let control = payload.control.clone();
+            let router = self.clone();
             let context = self
                 .scopes
                 .lock()
                 .unwrap()
-                .get(&text(&control, "context")?)
+                .get(&text(&payload.control, "context")?)
                 .cloned()
                 .ok_or(Error::Closed)?;
             let session = self.session.get().ok_or(Error::Closed)?.clone();
             let command = command.to_owned();
             return context
                 .operation(move |ctx| async move {
+                    let control = &payload.control;
                     let result: Result<Payload> = async {
                         match command.as_str() {
                             "reference_export" => {
-                                let descriptor =
-                                    cordis_contract::portable::decode(&control["interface"])
-                                        .map_err(Error::InvalidInput)?;
                                 let object = crate::references::Object::new(
                                     session,
-                                    text(&control, "callback")?,
+                                    text(control, "callback")?,
                                 );
-                                cordis_host::reference::export(&ctx, descriptor, object)
+                                router
+                                    .interfaces
+                                    .publish(&ctx, &control["interface"], object)
                                     .await
-                                    .map(|key| Payload::from(json!(key)))
+                                    .map(Payload::from)
                                     .map_err(Error::from)
                             }
                             "reference_invoke" => {
                                 let value = cordis_host::reference::invoke(
                                     &ctx,
-                                    &text(&control, "reference")?,
-                                    &text(&control, "digest")?,
-                                    &text(&control, "method")?,
+                                    &text(control, "reference")?,
+                                    &text(control, "digest")?,
+                                    &text(control, "method")?,
                                     cordis_host::Body::from_bytes(payload.one()?),
                                 )
                                 .await
@@ -89,7 +90,7 @@ impl Router {
                                     .map_err(Error::Protocol)
                             }
                             _ => {
-                                cordis_host::reference::dispose(&ctx, &text(&control, "reference")?)
+                                cordis_host::reference::dispose(&ctx, &text(control, "reference")?)
                                     .await
                                     .map(|_| Payload::from(Value::Null))
                                     .map_err(Error::from)
@@ -344,6 +345,7 @@ impl Router {
             }
         }
         Ok(Arc::new(Self {
+            interfaces: Default::default(),
             dependencies: entries,
             scopes: Mutex::default(),
             effects: crate::effects::Effects::default(),

@@ -44,6 +44,7 @@ struct Callback {
   }
 };
 struct Callbacks {
+  cordis::detail::InterfaceBindings interfaces;
   Validation validation = Validation::Checked;
   std::map<uint64_t, std::shared_ptr<Callback>> entries;
   uint64_t next = 0;
@@ -144,7 +145,7 @@ inline Context context(std::shared_ptr<Frame> frame,
   Context::Operations ops;
   ops.validation = callbacks->validation;
   ops.reference_export =
-      [req, callbacks](Value descriptor,
+      [req, callbacks](InterfaceDescriptor descriptor,
                        std::shared_ptr<Resource> object) -> Async<std::string> {
     auto id = callbacks->insert(
         WireCallback([object, descriptor](Context ctx, Payload args) {
@@ -152,9 +153,9 @@ inline Context context(std::shared_ptr<Frame> frame,
                                           std::move(args));
         }));
     try {
-      Value args = {{"interface", descriptor}, {"callback", id}};
-      co_return (co_await req("reference-export", std::move(args)))
-          .get<std::string>();
+      Value args = {{"interface", callbacks->interfaces.select(descriptor)}, {"callback", id}};
+      auto reply = co_await req("reference-export", std::move(args));
+      co_return callbacks->interfaces.accept(descriptor, reply);
     } catch (const RpcError &) {
       callbacks->remove(id);
       throw;

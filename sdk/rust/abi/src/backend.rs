@@ -159,7 +159,7 @@ impl Abi {
                         0,
                         numeric(&id),
                         String::new(),
-                        json!({"interface":cordis_sdk_core::contract::encode(&descriptor)}),
+                        json!({"interface":self.registry.interfaces.select(&descriptor)}),
                     )
                     .await;
                 if matches!(result, Err(Failure::Rejected(_) | Failure::Refused(_))) {
@@ -167,6 +167,7 @@ impl Abi {
                 }
                 return result
                     .and_then(|r| r.value.control_only().map_err(unknown))
+                    .and_then(|reply| self.registry.interfaces.accept(&descriptor, reply))
                     .map(Reply::Value);
             }
             Operation::ReferenceInvoke {

@@ -2,10 +2,10 @@
 #include "context.hpp"
 namespace cordis::process {
 inline Async<std::string>
-Context::reference_export(Value descriptor,
+Context::reference_export(InterfaceDescriptor descriptor,
                           ReferenceRegistry::Callback callback) const {
   return cordis::detail::invoke_owned(
-      [*this](Value descriptor,
+      [*this](InterfaceDescriptor descriptor,
               ReferenceRegistry::Callback callback) -> Async<std::string> {
         {
           std::lock_guard lock(frame->mutex);
@@ -17,12 +17,12 @@ Context::reference_export(Value descriptor,
         Guard guard{frame};
         const auto id = frame->references->insert(std::move(callback));
         try {
+          auto &interfaces = frame->references->interfaces;
           Json args = {{"context", frame->token},
                        {"callback", id},
-                       {"interface", std::move(descriptor)}};
-          co_return (co_await frame->channel->request("reference_export",
-                                                      std::move(args)))
-              .get<std::string>();
+                       {"interface", interfaces.select(descriptor)}};
+          auto reply = co_await frame->channel->request("reference_export", std::move(args));
+          co_return interfaces.accept(descriptor, reply);
         } catch (const RpcError &) {
           frame->references->remove(id);
           throw;

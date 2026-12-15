@@ -84,20 +84,37 @@ function messagePlan(root: DescMessage): readonly MessagePlan[] {
     plans.set(root, nodes);
     return nodes;
 }
-export function messageType(contract: MessageContract): DescMessage {
-    const cached = resolved.get(contract);
-    if (cached?.name === contract.message && cached.descriptor === contract.descriptor)
-        return cached.message;
-    if (contract.descriptor.length > 1398104)
+function fileRegistry(descriptor: string) {
+    if (descriptor.length > 1398104)
         throw new Error('schema byte limit exceeded');
-    const bytes = decodeBase64(contract.descriptor);
-    if (bytes.length > MAX_DESCRIPTOR_BYTES || encodeBase64(bytes) !== contract.descriptor)
+    const bytes = decodeBase64(descriptor);
+    if (bytes.length > MAX_DESCRIPTOR_BYTES || encodeBase64(bytes) !== descriptor)
         throw new Error('invalid schema descriptor');
     const files = fromBinary(FileDescriptorSetSchema, bytes).file;
     let registry = createFileRegistry();
     for (const file of files) {
         const next = createFileRegistry(file, name => registry.getFile(name) ?? standardFiles.get(name));
         registry = createFileRegistry(registry, next);
+    }
+    return registry;
+}
+// The file map lives only for one interface preparation. Distinct messages
+// in the same file set still resolve their own fully qualified names.
+export function interfaceResolver() {
+    const files = new Map<string, ReturnType<typeof fileRegistry>>();
+    return (contract: MessageContract) => resolve(contract, files);
+}
+export function messageType(contract: MessageContract): DescMessage {
+    return resolve(contract);
+}
+function resolve(contract: MessageContract, files?: Map<string, ReturnType<typeof fileRegistry>>): DescMessage {
+    const cached = resolved.get(contract);
+    if (cached?.name === contract.message && cached.descriptor === contract.descriptor)
+        return cached.message;
+    let registry = files?.get(contract.descriptor);
+    if (!registry) {
+        registry = fileRegistry(contract.descriptor);
+        files?.set(contract.descriptor, registry);
     }
     const message = registry.getMessage(contract.message);
     if (!message || ['cordis.data.Lease', 'cordis.data.Child'].includes(message.typeName))

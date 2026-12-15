@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./references": "./generated/references/typescript/module.ts",
+    "./references/messages/*": "./generated/references/typescript/proto/*_pb.ts",
     "./examples": "./generated/examples/typescript/module.ts",
     "./examples/messages/*": "./generated/examples/typescript/proto/*_pb.ts",
     "./workflows": "./generated/workflows/typescript/module.ts",

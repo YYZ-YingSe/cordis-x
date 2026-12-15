@@ -8,6 +8,7 @@ pub(crate) type WireCallback = Rc<dyn Fn(Context, Payload) -> LocalFuture<Payloa
 
 #[derive(Default)]
 struct State {
+    interfaces: cordis_sdk_core::reference::Bindings,
     validation: cordis_sdk_core::Validation,
     next: u64,
     entries: BTreeMap<u64, WireCallback>,
@@ -17,6 +18,9 @@ struct State {
 #[derive(Clone, Default)]
 pub(crate) struct Callbacks(Rc<RefCell<State>>);
 impl Callbacks {
+    pub(crate) fn interfaces(&self) -> std::cell::Ref<'_, cordis_sdk_core::reference::Bindings> {
+        std::cell::Ref::map(self.0.borrow(), |state| &state.interfaces)
+    }
     pub(crate) fn validation(&self) -> cordis_sdk_core::Validation {
         self.0.borrow().validation
     }
@@ -73,6 +77,7 @@ impl Callbacks {
         drop(removed);
     }
     pub(crate) fn clear(&self) {
+        self.0.borrow_mut().interfaces = Default::default();
         let entries = std::mem::take(&mut self.0.borrow_mut().entries);
         drop(entries);
         // Keep next monotonic so old callback IDs can never name new captures.

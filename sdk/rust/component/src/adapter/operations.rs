@@ -113,9 +113,17 @@ impl ComponentBackend {
                     })
                 });
                 let id = self.callbacks.insert_payload(callback);
-                let result = self.request("reference-export", json!({"callback":id,"interface":cordis_sdk_core::contract::encode(&descriptor)})).await;
+                let selection = self.callbacks.interfaces().select(&descriptor);
+                let result = self
+                    .request(
+                        "reference-export",
+                        json!({"callback":id,"interface":selection}),
+                    )
+                    .await;
                 self.callbacks.registration_result(id, &result);
-                return result.map(Reply::Value);
+                return result
+                    .and_then(|reply| self.callbacks.interfaces().accept(&descriptor, reply))
+                    .map(Reply::Value);
             }
             Operation::ReferenceInvoke {
                 key,

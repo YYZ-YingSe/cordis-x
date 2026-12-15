@@ -1,4 +1,38 @@
 use cordis_contract::{Descriptor, Dispatch, Interface, MessageContract, Method};
+
+#[test]
+fn clones_reuse_policy_views_without_changing_canonical_identity() {
+    use cordis_contract::Validation;
+    let descriptor = Descriptor::new(interface()).unwrap();
+    for policy in [Validation::Contract, Validation::Audit, Validation::Checked] {
+        let a = descriptor.clone().with_validation(policy);
+        let b = descriptor.clone().with_validation(policy);
+        assert!(std::ptr::eq(a.interface(), b.interface()));
+        assert!(std::ptr::eq(a.digest(), descriptor.digest()));
+        assert_eq!(
+            a.interface()
+                .methods
+                .get("lookup")
+                .unwrap()
+                .args
+                .validation(),
+            policy
+        );
+        assert_eq!(a, descriptor);
+    }
+    assert_eq!(
+        descriptor
+            .clone()
+            .with_validation(Validation::Audit)
+            .interface()
+            .methods
+            .get("lookup")
+            .unwrap()
+            .args
+            .validation(),
+        Validation::Audit
+    );
+}
 fn interface() -> Interface {
     let mut value = Interface::value_dispatch(false);
     value.methods = Dispatch::Named(

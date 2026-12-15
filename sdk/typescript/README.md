@@ -18,3 +18,15 @@ and HTTP setup are not included in the browser entry.
 Generated clients expose static `contract()` and `interface()` descriptions for
 binding declarations. Generated `pb_*` namespaces expose request/response schemas
 alongside these clients without requiring an author-maintained service map.
+
+Generated interface clients prepare a deeply frozen `descriptor()` on first
+use. Export each implementation with the generated `export(ctx, server)`
+method. The first export includes the definition. Once the host confirms a
+binding, later exports in that activation reuse it. Objects still have separate
+references and close independently. See [the counter example](examples/references.ts).
+
+For a dynamic definition, `typed.prepareInterface(input)` creates an immutable
+snapshot. Reuse the returned object for repeated exports and prepare a fresh
+snapshot when the definition changes. A mutable input is normalized on each
+export. Update the host and SDK together and regenerate the clients when
+adopting this protocol.

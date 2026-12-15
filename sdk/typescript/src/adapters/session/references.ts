@@ -3,6 +3,7 @@ import { normalizeInterface, operation } from '../../core/contract.ts';
 import type { ReferenceObject } from '../../core/reference.ts';
 import type { Context } from './context.ts';
 import type { Message } from '../../core/message.ts';
+import type { Value } from '../../core/value.ts';
 import { Refusal, RpcError } from '../../core/error.ts';
 import { checkBinary } from '../../core/protobuf.ts';
 import { checked } from '../../core/typed.ts';
@@ -13,11 +14,12 @@ import { ResourceRecord } from './resources.ts';
  * Host-issued keys never serve as local callback identifiers. A failed close
  * stays retained so shutdown cannot report that uncertain effects disappeared. */
 export class ReferenceRegistry {
+  private readonly bindings = new WeakMap<Interface, string>();
   private ids = new Identities();
   private entries = new Map<string, ResourceRecord>();
   get released(): boolean { return [...this.entries.values()].every(e => e.released); }
   async export(descriptor: Interface, object: ReferenceObject,
-    publish: (id: string, descriptor: Interface) => Promise<string>): Promise<string> {
+    publish: (id: string, selection: Value) => Promise<Value>): Promise<string> {
     sweepRetired(this.entries, e => e.released);
     const contract = normalizeInterface(descriptor);
     const entry = new ResourceRecord('', {
@@ -33,7 +35,15 @@ export class ReferenceRegistry {
     });
     const id = this.ids.next('i');
     this.entries.set(id, entry);
-    try { return await publish(id, contract); }
+    try {
+      const binding = this.bindings.get(contract);
+      const reply = await publish(id, binding === undefined
+        ? { definition: contract as unknown as Value } : { binding });
+      if (!reply || typeof reply !== 'object' || Array.isArray(reply) || typeof reply.reference !== 'string')
+        throw new Error('invalid interface reference');
+      if (typeof reply.binding === 'string') this.bindings.set(contract, reply.binding);
+      return reply.reference;
+    }
     catch (error) {
       // A known refusal never transferred ownership from the exporter. Unknown
       // outcomes retain the callback for eventual host-driven recovery.

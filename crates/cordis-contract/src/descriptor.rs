@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::sync::{Arc, OnceLock};
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -88,8 +89,24 @@ pub struct Interface {
     pub capabilities: BTreeSet<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Descriptor(Interface);
+/// Clones share schema, validation plans and canonical identity. Local validation
+/// policy is deliberately absent from the portable identity.
+#[derive(Clone, Debug)]
+pub struct Descriptor(Arc<Definition>, Option<crate::Validation>);
+#[derive(Debug)]
+struct Definition {
+    source: Interface,
+    identity: OnceLock<(String, usize)>,
+    contract: OnceLock<Box<Interface>>,
+    checked: OnceLock<Box<Interface>>,
+    audit: OnceLock<Box<Interface>>,
+}
+impl PartialEq for Descriptor {
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0) || self.0.source == other.0.source
+    }
+}
+impl Eq for Descriptor {}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Difference {
     pub path: String,
@@ -115,36 +132,65 @@ fn name(value: &str, path: &str) -> Result<(), Difference> {
 }
 impl Descriptor {
     pub fn with_validation(mut self, validation: crate::Validation) -> Self {
-        self.0.set_validation(validation);
+        self.1 = Some(validation);
         self
     }
     pub fn new(interface: Interface) -> Result<Self, Difference> {
         let mut budget = 4096;
         interface.check(&mut budget)?;
-        Ok(Self(interface))
+        Ok(Self(
+            Arc::new(Definition {
+                source: interface,
+                identity: OnceLock::new(),
+                contract: OnceLock::new(),
+                checked: OnceLock::new(),
+                audit: OnceLock::new(),
+            }),
+            None,
+        ))
     }
     pub fn interface(&self) -> &Interface {
-        &self.0
+        let Some(policy) = self.1 else {
+            return &self.0.source;
+        };
+        let slot = match policy {
+            crate::Validation::Contract => &self.0.contract,
+            crate::Validation::Checked => &self.0.checked,
+            crate::Validation::Audit => &self.0.audit,
+        };
+        slot.get_or_init(|| {
+            let mut interface = Box::new(self.0.source.clone());
+            interface.set_validation(policy);
+            interface
+        })
     }
     /// Canonical length-prefixed tree, independent of JSON object ordering or codec bytes.
-    pub fn digest(&self) -> String {
-        let mut bytes = Vec::new();
-        self.0.encode(&mut bytes);
-        Sha256::digest(bytes)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect()
+    fn identity(&self) -> &(String, usize) {
+        self.0.identity.get_or_init(|| {
+            let mut bytes = Vec::new();
+            self.0.source.encode(&mut bytes);
+            (format!("{:x}", Sha256::digest(&bytes)), bytes.len())
+        })
+    }
+    pub fn digest(&self) -> &str {
+        &self.identity().0
+    }
+    pub fn canonical_len(&self) -> usize {
+        self.identity().1
     }
     pub fn compare(&self, actual: &Self) -> Result<(), Difference> {
+        if Arc::ptr_eq(&self.0, &actual.0) {
+            return Ok(());
+        }
         compare_dispatch(
-            &self.0.methods,
-            &actual.0.methods,
+            &self.0.source.methods,
+            &actual.0.source.methods,
             "methods",
             compare_method,
         )?;
         compare_dispatch(
-            &self.0.resources,
-            &actual.0.resources,
+            &self.0.source.resources,
+            &actual.0.source.resources,
             "resources",
             |a, b, path| {
                 compare_type(&a.args, &b.args, &format!("{path}.args"))?;
@@ -160,10 +206,10 @@ impl Descriptor {
                 Ok(())
             },
         )?;
-        if self.0.capabilities != actual.0.capabilities {
+        if self.0.source.capabilities != actual.0.source.capabilities {
             return Err(fail("capabilities", "required capabilities differ"));
         }
-        if self.0.controls != actual.0.controls {
+        if self.0.source.controls != actual.0.source.controls {
             return Err(fail("controls", "control contracts differ"));
         }
         Ok(())

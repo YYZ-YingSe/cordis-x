@@ -166,16 +166,16 @@ fn object_interface(w: &mut Writer, object: &super::plan::ObjectInterface) {
     w.line("private readonly handle: sdk.InterfaceRef;");
     w.line("private constructor(handle: sdk.InterfaceRef) { this.handle = handle; }");
     w.line(format!(
-        "static descriptor(): sdk.Interface {{ return {}; }}",
+        "static #definition?: sdk.Interface;\nstatic descriptor(): sdk.Interface {{ return {p}Client.#definition ??= sdk.typed.prepareInterface({}); }}",
         value(&cordis_contract::portable::encode(&object.descriptor))
     ));
-    w.line(format!("static fromReference(value: {}) : {p}Client {{ return new {p}Client(new sdk.InterfaceRef(value.key, {})); }}",ty(&object.reference),lit(&object.descriptor.digest())));
+    w.line(format!("static fromReference(value: {}) : {p}Client {{ return new {p}Client(new sdk.InterfaceRef(value.key, {})); }}",ty(&object.reference),lit(object.descriptor.digest())));
     w.line(format!(
         "reference(): {} {{ return create({}, {{key: this.handle.key}}); }}",
         ty(&object.reference),
         object.reference.schema
     ));
-    w.line(format!("static async export(ctx: sdk.Context, server: {p}Server): Promise<{p}Client> {{ return new {p}Client(await sdk.InterfaceRef.export(ctx, this.descriptor(), {}, new {p}Object(server))); }}",lit(&object.descriptor.digest())));
+    w.line(format!("static async export(ctx: sdk.Context, server: {p}Server): Promise<{p}Client> {{ return new {p}Client(await sdk.InterfaceRef.export(ctx, this.descriptor(), {}, new {p}Object(server))); }}",lit(object.descriptor.digest())));
     for o in &object.methods {
         client_method(w, o, true);
     }

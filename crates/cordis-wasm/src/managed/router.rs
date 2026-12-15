@@ -69,6 +69,7 @@ enum Handle {
     Resource(cordis_host::WeakResource),
 }
 pub(super) struct Router {
+    interfaces: cordis_host::reference::Interfaces,
     handle_sweep: cordis_wire::retention::Sweep,
     instance: Weak<Instance>,
     entries: Mutex<BTreeMap<String, Entry>>,
@@ -139,6 +140,7 @@ pub(super) struct Scope {
 impl Router {
     pub fn new(instance: Weak<Instance>) -> Arc<Self> {
         Arc::new(Self {
+            interfaces: Default::default(),
             instance,
             entries: Mutex::default(),
             handle_sweep: Default::default(),
@@ -358,15 +360,14 @@ impl Router {
         let args = &payload.control;
         match command.as_str() {
             "reference-export" => {
-                let descriptor = cordis_contract::portable::decode(&args["interface"])
-                    .map_err(Error::InvalidInput)?;
                 let object = Arc::new(super::references::Object {
                     instance: self.instance.clone(),
                     callback: callback_id(args)?,
                 });
-                cordis_host::reference::export(&ctx, descriptor, object)
+                self.interfaces
+                    .publish(&ctx, &args["interface"], object)
                     .await
-                    .map(|key| json!(key).into())
+                    .map(Payload::from)
                     .map_err(Error::from)
             }
             "reference-invoke" => {

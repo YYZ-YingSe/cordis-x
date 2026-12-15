@@ -249,9 +249,9 @@ Context::run(std::string alias, Message input,
 
 namespace cordis::abi {
 inline Async<std::string>
-Context::reference_export(Value descriptor, ReferenceCallback callback) const {
+Context::reference_export(InterfaceDescriptor descriptor, ReferenceCallback callback) const {
   return cordis::detail::invoke_owned(
-      [*this](Value descriptor,
+      [*this](InterfaceDescriptor descriptor,
               ReferenceCallback callback) -> Async<std::string> {
         auto id = callbacks_->insert_payload(
             [callback = std::move(callback)](uint32_t op, Context ctx,
@@ -264,12 +264,11 @@ Context::reference_export(Value descriptor, ReferenceCallback callback) const {
               co_return co_await callback(std::move(ctx), std::move(args));
             });
         try {
-          Payload args(Value{{"interface", std::move(descriptor)}});
-          co_return (co_await detail::reactive_call(raw_, reactive_,
-                                                    CORDIS_ABI_REFERENCE_EXPORT,
-                                                    0, id, "", std::move(args)))
-              .first.control_only()
-              .get<std::string>();
+          Payload args(Value{{"interface", callbacks_->interfaces.select(descriptor)}});
+          auto reply = co_await detail::reactive_call(raw_, reactive_,
+                                                     CORDIS_ABI_REFERENCE_EXPORT,
+                                                     0, id, "", std::move(args));
+          co_return callbacks_->interfaces.accept(descriptor, reply.first.control_only());
         } catch (const RpcError &) {
           callbacks_->erase_managed(id);
           throw;

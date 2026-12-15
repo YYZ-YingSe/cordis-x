@@ -5,7 +5,8 @@ pub use serde_json::Value;
 pub fn decode(value: &Value) -> Result<Descriptor, String> {
     validate(value, 0)?;
     reject_duplicate_sets(value)?;
-    let interface: Interface = serde_json::from_value(value.clone()).map_err(|e| e.to_string())?;
+    let interface: Interface =
+        serde::Deserialize::deserialize(value).map_err(|e: serde_json::Error| e.to_string())?;
     Descriptor::new(interface).map_err(|e| e.to_string())
 }
 fn reject_duplicate_sets(value: &Value) -> Result<(), String> {

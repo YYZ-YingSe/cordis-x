@@ -97,13 +97,10 @@ export class Context {
   exportReference(descriptor: Interface, object: ReferenceObject): Promise<string> {
     if (!this.open || !this.token || this.cleanup || !this.references)
       return Promise.reject(new Refusal('closed', 'export requires a live ordinary Context'));
-    return this.track(this.references.export(descriptor, object, async (callback, contract) => {
-      const key = await this.channel.request('reference_export', {
-        context: this.token, callback, interface: contract as unknown as Value,
-      });
-      if (typeof key !== 'string') throw new Error('invalid interface reference');
-      return key;
-    }));
+    return this.track(this.references.export(descriptor, object, (callback, selection) =>
+      this.channel.request('reference_export', {
+        context: this.token, callback, interface: selection,
+      })));
   }
   invokeReference(key: string, digest: string, method: string, args: Message): Promise<Message> {
     if (!this.open || !this.token)

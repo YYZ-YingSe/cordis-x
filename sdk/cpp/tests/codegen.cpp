@@ -1,8 +1,24 @@
 #include <cordis/examples/examples.hpp>
+#include <cordis/examples/references.hpp>
 #include <cordis/tests/profile.hpp>
 #include "executor.hpp"
 #include <cassert>
 
+class Counter final : public references::CounterServer {
+public:
+  cordis::Async<cordis::data::Int64> add(cordis::Context, cordis::data::Int64 args) override {
+    co_return args;
+  }
+  cordis::Async<cordis::data::Int64> get(cordis::Context, cordis::data::Unit) override {
+    cordis::data::Int64 result;
+    result.set_value(0);
+    co_return result;
+  }
+  cordis::Async<references::CounterClient> same(cordis::Context, cordis::data::Unit) override {
+    throw std::logic_error("not invoked");
+  }
+  cordis::Async<void> close(cordis::Context) override { co_return; }
+};
 class Adder final : public example::AdderServer {
 public:
   static inline int created = 0;
@@ -69,7 +85,24 @@ int main() {
   ops.defer = [](std::string, auto) -> cordis::Async<cordis::Effect> {
     co_return cordis::Effect([]() -> cordis::Async<void> { co_return; });
   };
+  cordis::detail::InterfaceBindings interfaces;
+  std::vector<std::shared_ptr<cordis::Resource>> objects;
+  ops.reference_export = [&](cordis::InterfaceDescriptor desc,
+                             std::shared_ptr<cordis::Resource> object) -> cordis::Async<std::string> {
+    auto selection = interfaces.select(desc);
+    if (objects.empty()) assert(selection.at("definition") == desc->schema);
+    else assert(selection.at("binding") == desc->digest);
+    objects.push_back(std::move(object));
+    cordis::Value reply = {{"reference", std::to_string(objects.size())}};
+    if (objects.size() == 1) reply["binding"] = desc->digest;
+    co_return interfaces.accept(desc, reply);
+  };
   current.emplace(std::move(ops));
+  auto a = executor.wait(references::CounterClient::export_object(*current, std::make_shared<Counter>()));
+  auto b = executor.wait(references::CounterClient::export_object(*current, std::make_shared<Counter>()));
+  assert(a.reference().key() != b.reference().key());
+  assert(objects[0] != objects[1]);
+  for (const auto &object : objects) executor.wait(object->close(*current));
   // Both the temporary client and argument go away before this lazy coroutine
   // runs.
   auto call = example::AdderClient{}.add(*current, arguments(20, 22));

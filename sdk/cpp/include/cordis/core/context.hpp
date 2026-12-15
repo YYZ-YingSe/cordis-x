@@ -1,6 +1,7 @@
 #pragma once
 #include "error.hpp"
 #include "handles.hpp"
+#include "interface.hpp"
 #include "value.hpp"
 #include <functional>
 
@@ -15,7 +16,7 @@ class Context {
 public:
   struct Operations {
     Validation validation = Validation::Checked;
-    std::function<Async<std::string>(Value, std::shared_ptr<Resource>)>
+    std::function<Async<std::string>(InterfaceDescriptor, std::shared_ptr<Resource>)>
         reference_export;
     std::function<Async<Message>(std::string, std::string, std::string,
                                  Message)>
@@ -70,8 +71,9 @@ public:
       throw std::invalid_argument("incomplete Context adapter");
   }
   Validation validation() const { return operations_->validation; }
-  Async<std::string> export_reference(Value descriptor,
+  Async<std::string> export_reference(InterfaceDescriptor descriptor,
                                       std::shared_ptr<Resource> object) const {
+    if (!descriptor) throw std::invalid_argument("missing interface definition");
     return detail::invoke_owned(require(operations_->reference_export),
                                 std::move(descriptor), std::move(object));
   }

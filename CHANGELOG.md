@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Interface exports can reuse a host-confirmed definition within one plugin activation. Each object still has its own reference, caller context and cleanup. The export protocol changed across Process, HTTP, ABI and Wasm. Update the host and SDKs together and regenerate bindings. Rust `Descriptor::digest()` now borrows the cached string.
+  同一次插件激活中，导出对象可复用宿主已确认的接口定义。每个对象仍独立登记、按实际调用方执行并单独释放。Process、HTTP、ABI 和 Wasm 的导出协议同时变更，需一起更新宿主与 SDK 并重新生成绑定。Rust 的 `Descriptor::digest()` 现在返回缓存摘要的借用。
+
 - Hosts can explicitly cap concurrent work in Process, ABI and Wasm. With default settings, live tasks and callbacks share growable registries. Session peers must use the same negotiated operation layout.
   Process、ABI 和 Wasm 的并发额度由宿主显式设置。默认按实际工作量登记任务与回调，Session 两端使用同一套协商后的槽位布局。
 

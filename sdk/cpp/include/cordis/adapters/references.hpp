@@ -8,14 +8,14 @@ namespace cordis::adapters {
 // adapter's callback storage and host command differ; business code receives
 // the same Context and generated method signature everywhere.
 inline Async<session::Payload> reference_call(std::shared_ptr<Resource> object,
-                                     Value descriptor, Context ctx,
+                                     InterfaceDescriptor descriptor, Context ctx,
                                      session::Payload args) {
   if (args.control.value("close", false)) {
     co_await object->close(std::move(ctx));
     co_return session::Payload(nullptr);
   }
   const auto method = args.control.at("method").get<std::string>();
-  const auto signature = contract::operation(descriptor.at("methods"), method);
+  const auto &signature = contract::operation(descriptor->schema.at("methods"), method);
   auto input = args.one();
   if (!object->typed_dispatch())
     contract::check_value(signature.at("args"), input, "args",
@@ -31,7 +31,7 @@ inline Async<session::Payload> reference_call(std::shared_ptr<Resource> object,
 template <class Backend>
 void references(Context::Operations &ops, const Backend &backend) {
   ops.reference_export =
-      [backend](Value descriptor,
+      [backend](InterfaceDescriptor descriptor,
                 std::shared_ptr<Resource> object) -> Async<std::string> {
     // A known refusal leaves ownership with the exporter. Unknown outcomes stay
     // retained by the adapter callback slot until the host recovers its scope.

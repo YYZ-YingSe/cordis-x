@@ -189,7 +189,7 @@ fn object_client(w: &mut Writer, object: &super::plan::ObjectInterface) {
     w.line(format!(
         "explicit {p}Client(cordis::InterfaceRef handle) : handle_(std::move(handle)) {{}}"
     ));
-    w.line(format!("static {p}Client from_reference({} value) {{ return {p}Client(cordis::InterfaceRef(value.key(), {})); }}",ty(&object.reference),text(&object.descriptor.digest())));
+    w.line(format!("static {p}Client from_reference({} value) {{ return {p}Client(cordis::InterfaceRef(value.key(), {})); }}",ty(&object.reference),text(object.descriptor.digest())));
     w.line(format!(
         "{} reference() const {{ {} value; value.set_key(handle_.key()); return value; }}",
         ty(&object.reference),
@@ -231,7 +231,10 @@ fn object_interface(w: &mut Writer, object: &super::plan::ObjectInterface) {
     dispatch(w, &object.methods, p);
     w.line("cordis::Async<void> close(cordis::Context ctx) override { return cordis::typed::close(server_, std::move(ctx)); }");
     w.close("};");
-    w.line(format!("inline cordis::Async<{p}Client> {p}Client::export_object(cordis::Context ctx, std::shared_ptr<{p}Server> object) {{ co_return {p}Client(co_await cordis::InterfaceRef::export_object(std::move(ctx), {}, {}, std::make_shared<{p}Object>(std::move(object)))); }}",value(&cordis_contract::portable::encode(&object.descriptor)),text(&object.descriptor.digest())));
+    w.open(format!("inline cordis::Async<{p}Client> {p}Client::export_object(cordis::Context ctx, std::shared_ptr<{p}Server> object) {{"));
+    w.line(format!("static const auto definition = std::make_shared<const cordis::InterfaceDefinition>({}, {});",value(&cordis_contract::portable::encode(&object.descriptor)),text(object.descriptor.digest())));
+    w.line(format!("co_return {p}Client(co_await cordis::InterfaceRef::export_object(std::move(ctx), definition, std::make_shared<{p}Object>(std::move(object))));"));
+    w.close("}");
     for o in &object.methods {
         client_method(w, o, true, Some(p));
     }

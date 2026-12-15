@@ -130,11 +130,14 @@ impl Process {
                     })
                 });
                 let id = self.registry.insert_payload('i', callback)?;
-                let result = self.channel.request("reference_export", json!({"context":self.token,"callback":id,"interface":cordis_sdk_core::contract::encode(&descriptor)})).await;
+                let interfaces = &self.registry.interfaces;
+                let result = self.channel.request("reference_export", json!({"context":self.token,"callback":id,"interface":interfaces.select(&descriptor)})).await;
                 if matches!(result, Err(Failure::Rejected(_) | Failure::Refused(_))) {
                     self.registry.remove(&id);
                 }
-                return result.map(Reply::Value);
+                return result
+                    .and_then(|reply| interfaces.accept(&descriptor, reply))
+                    .map(Reply::Value);
             }
             Operation::ReferenceInvoke {
                 key,

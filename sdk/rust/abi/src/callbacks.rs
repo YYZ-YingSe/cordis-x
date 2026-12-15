@@ -118,6 +118,7 @@ pub struct Sequence {
 }
 #[derive(Default)]
 pub struct Registry {
+    pub interfaces: cordis_sdk_core::reference::Bindings,
     entry_sweep: cordis_wire::retention::Sweep,
     sequence_sweep: cordis_wire::retention::Sweep,
     next: Cell<u64>,

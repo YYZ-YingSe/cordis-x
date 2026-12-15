@@ -7,6 +7,7 @@
 #include <cordis/abi_resources.h>
 #include <cordis/adapters/abi/abi.hpp>
 #include <cordis/core/observation.hpp>
+#include <cordis/core/interface.hpp>
 #include <functional>
 
 namespace cordis::abi {
@@ -18,6 +19,7 @@ class Task;
 struct Step;
 namespace detail {
 struct Callbacks {
+  cordis::detail::InterfaceBindings interfaces;
   Validation validation = Validation::Checked;
   std::mutex mutex;
   uint64_t next = 1;
@@ -209,7 +211,7 @@ class Context {
 public:
   Validation validation() const { return callbacks_->validation; }
   using ReferenceCallback = std::function<Async<Payload>(Context, Payload)>;
-  Async<std::string> reference_export(Value descriptor,
+  Async<std::string> reference_export(InterfaceDescriptor descriptor,
                                       ReferenceCallback callback) const;
   Async<Message> reference_invoke(std::string key, std::string digest,
                                   std::string method, Message args) const;

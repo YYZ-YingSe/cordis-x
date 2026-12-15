@@ -1,7 +1,7 @@
 import { validate } from './value.ts';
 import type { Value } from './value.ts';
 import { runtimeSchema } from '#cordis-generated/schema';
-import { parseMessage, messageType } from './protobuf.ts';
+import { parseMessage, interfaceResolver } from './protobuf.ts';
 export interface MessageContract {
     message: string;
     descriptor: string;
@@ -66,9 +66,26 @@ function identifier(value: unknown, path: string): string {
         throw new Error(`${path}: invalid identifier`);
     return value;
 }
+// A frozen outer object alone cannot attest to the state of its children.
+// Only brand the SDK-owned normalized tree, never caller data or a wire flag.
+const prepared = new WeakSet<Interface>();
+function freezeTree(value: unknown): void {
+    if (value !== null && typeof value === 'object') {
+        for (const child of Object.values(value)) freezeTree(child);
+        Object.freeze(value);
+    }
+}
+export function prepareInterface(input: unknown): Interface {
+    const result = normalizeInterface(input);
+    freezeTree(result);
+    prepared.add(result);
+    return result;
+}
 /** Validate bounded structure and normalize sets/maps, independently of the selected codec. */
 export function normalizeInterface(input: unknown): Interface {
+    if (prepared.has(input as Interface)) return input as Interface;
     validate(input as Value);
+    const messageType = interfaceResolver();
     let budget = 4096;
     const take = (path: string, depth = 0) => {
         if (--budget < 0 || depth > 32)

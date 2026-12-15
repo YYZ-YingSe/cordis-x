@@ -16,6 +16,95 @@ use std::{
 fn root() -> PathBuf {
     dunce::canonicalize(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")).unwrap()
 }
+
+#[tokio::test]
+async fn generated_references_share_schema_and_close_independently() {
+    use cordis_example_contracts::references::{CounterClient, DirectoryClient};
+    use cordis_host::{Body, reference};
+    for endpoint in [Endpoint::Ipc, Endpoint::Http] {
+        let runtime = rt::Runtime::new();
+        let mut spec = ProcessSpec::new("node");
+        spec.args.push(
+            root()
+                .join("sdk/typescript/examples/references.ts")
+                .to_string_lossy()
+                .into_owned(),
+        );
+        spec.session.endpoint = endpoint;
+        if matches!(endpoint, Endpoint::Ipc) {
+            spec.args.push("--stdio-only".into());
+        }
+        let service = rt::Service::<RemoteService>::new("example.objects", "1")
+            .with_descriptor(sdk::Descriptor::new(DirectoryClient::interface()).unwrap());
+        let provider = runtime.install(spec.plugin("objects", &service)).unwrap();
+        provider.ready().await.unwrap();
+        let consumer = runtime
+            .install(
+                rt::Plugin::new("consumer", {
+                    let service = service.clone();
+                    move |ctx| {
+                        let service = service.clone();
+                        async move {
+                            let handle = ctx.dependency(&service)?;
+                            let get = || {
+                                handle.call(|s, ctx| {
+                                    Box::pin(async move {
+                                        s.invoke_json(&ctx, "get", json!({}))
+                                            .await
+                                            .map_err(Into::into)
+                                    })
+                                })
+                            };
+                            let a = get().await?;
+                            let b = get().await?;
+                            let a = a["key"].as_str().unwrap();
+                            let b = b["key"].as_str().unwrap();
+                            assert_ne!(a, b);
+                            let descriptor = CounterClient::descriptor();
+                            let call = |key: &str| {
+                                let key = key.to_owned();
+                                let ctx = ctx.clone();
+                                let descriptor = descriptor.clone();
+                                async move {
+                                    // Int64 with optional sint64 value = 1.
+                                    reference::invoke(
+                                        &ctx,
+                                        &key,
+                                        descriptor.digest(),
+                                        "add",
+                                        Body::from_bytes(vec![8, 2].into()),
+                                    )
+                                    .await
+                                }
+                            };
+                            assert_eq!(
+                                call(a).await.unwrap().into_bytes().unwrap().as_ref(),
+                                &[8, 2]
+                            );
+                            assert_eq!(
+                                call(a).await.unwrap().into_bytes().unwrap().as_ref(),
+                                &[8, 4]
+                            );
+                            reference::dispose(&ctx, a).await.unwrap();
+                            assert!(call(a).await.is_err());
+                            assert_eq!(
+                                call(b).await.unwrap().into_bytes().unwrap().as_ref(),
+                                &[8, 2]
+                            );
+                            reference::dispose(&ctx, b).await.unwrap();
+                            Ok(())
+                        }
+                    }
+                })
+                .requires(&service),
+            )
+            .unwrap();
+        consumer.ready().await.unwrap();
+        consumer.dispose().await.unwrap();
+        provider.dispose().await.unwrap();
+        runtime.shutdown().await.unwrap();
+    }
+}
 fn build(language: &str) -> PathBuf {
     let root = root();
     if language == "cpp" {

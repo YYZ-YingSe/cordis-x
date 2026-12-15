@@ -121,6 +121,7 @@ pub struct Sequence {
     steps: RefCell<BTreeMap<String, Rc<Entry>>>,
 }
 pub struct Registry {
+    pub interfaces: cordis_sdk_core::reference::Bindings,
     entry_sweep: cordis_wire::retention::Sweep,
     sequence_sweep: cordis_wire::retention::Sweep,
     next: Cell<u64>,
@@ -132,6 +133,7 @@ pub struct Registry {
 impl Default for Registry {
     fn default() -> Self {
         Self {
+            interfaces: Default::default(),
             entry_sweep: Default::default(),
             sequence_sweep: Default::default(),
             next: Cell::new(0),
