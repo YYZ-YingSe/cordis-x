@@ -511,7 +511,7 @@ async fn unknown_or_panicked_acquisition_keeps_an_observable_failed_ticket() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn capacity_is_reserved_before_factory_and_rejected_acquisitions_release_slots() {
+async fn live_resources_grow_and_only_successful_acquisitions_require_release() {
     let f = Fixture::new().await;
     for _ in 0..3 {
         assert!(matches!(
@@ -520,18 +520,16 @@ async fn capacity_is_reserved_before_factory_and_rejected_acquisitions_release_s
         ));
     }
     let mut resources = Vec::new();
-    for _ in 0..4096 {
+    for _ in 0..5000 {
         resources.push(f.acquire("counter", Value::Null).await.unwrap());
     }
-    let attempts = f.control.attempts.load(Ordering::SeqCst);
-    assert!(
-        matches!(f.acquire("counter", Value::Null).await, Err(Failure::Refused(info)) if info.code == "overloaded")
-    );
-    assert_eq!(f.control.attempts.load(Ordering::SeqCst), attempts);
+    assert_eq!(f.control.attempts.load(Ordering::SeqCst), 5003);
+    assert_eq!(f.control.releases.load(Ordering::SeqCst), 0);
     resources.pop().unwrap().dispose().await.unwrap();
+    assert_eq!(f.control.releases.load(Ordering::SeqCst), 1);
     f.acquire("counter", Value::Null).await.unwrap();
     bounded(f.runtime.shutdown()).await.unwrap();
-    assert_eq!(f.control.releases.load(Ordering::SeqCst), 4097);
+    assert_eq!(f.control.releases.load(Ordering::SeqCst), 5001);
 }
 
 // Exercise the public handle through the adapter, including callback expiry

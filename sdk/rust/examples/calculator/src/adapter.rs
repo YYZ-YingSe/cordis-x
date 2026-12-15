@@ -34,7 +34,12 @@ impl cordis_sdk_core::backend::Backend for NoImports {
     ) -> LocalFuture<cordis_sdk_core::Value> {
         // This synchronous world has no host authority, including observation
         // authority. Do not route waits through an operation submission.
-        Box::pin(async { Err(refused("unsupported_context", "this WIT world grants no host Context")) })
+        Box::pin(async {
+            Err(refused(
+                "unsupported_context",
+                "this WIT world grants no host Context",
+            ))
+        })
     }
     fn submit(
         &self,

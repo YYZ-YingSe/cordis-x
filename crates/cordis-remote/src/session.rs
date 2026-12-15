@@ -401,7 +401,7 @@ impl Session {
             writer.abort();
             let _ = reader.await;
             let _ = writer.await;
-            let termination = termination.and_then(|()| reaped);
+            let termination = termination.and(reaped);
             // Even a successful deactivation can leave unsolicited child waits.
             // They must stop before joining reverse workers; native ownership
             // and admitted install/provide operations still drain normally.

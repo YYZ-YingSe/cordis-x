@@ -359,16 +359,16 @@ async fn rejected_acquisition_has_no_surviving_resource_and_instance_remains_usa
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn reverse_resource_quota_rejects_before_executing_another_factory() {
+async fn reverse_resources_grow_and_drain_with_the_owner() {
     for cpp in [false, true] {
         let f = Fixture::new(true, cpp).await;
-        for _ in 0..4096 {
+        for _ in 0..5000 {
             f.acquire(Value::Null).await.unwrap();
         }
-        assert!(f.acquire(Value::Null).await.is_err());
-        assert_eq!(f.control.attempts.load(Ordering::SeqCst), 4096);
+        assert_eq!(f.control.attempts.load(Ordering::SeqCst), 5000);
+        assert_eq!(f.control.releases.load(Ordering::SeqCst), 0);
         bounded(f.runtime.shutdown()).await.unwrap();
-        assert_eq!(f.control.releases.load(Ordering::SeqCst), 4096);
+        assert_eq!(f.control.releases.load(Ordering::SeqCst), 5000);
     }
 }
 

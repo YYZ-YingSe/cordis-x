@@ -495,7 +495,7 @@ async fn dynamic_context_preserves_definition_owner_and_effects_beyond_the_call(
     let (old, first, closed) = candidate(&rt, View::new(), 1).await;
     first.promote().unwrap();
     let event = Event::<(), u32>::new("dynamic", "1");
-    let listener = handle
+    let (listener, scope) = handle
         .route({
             let event = event.clone();
             let owner = ctx.owner();
@@ -507,8 +507,8 @@ async fn dynamic_context_preserves_definition_owner_and_effects_beyond_the_call(
                 assert_eq!(ctx.caller(), Some(caller));
                 let closed = s.closed.clone();
                 Box::pin(async move {
-                    assert!(ctx.scope("unsupported").is_err());
-                    ctx.on(&event, move |(), event_ctx| {
+                    let scope = ctx.scope("dynamic resource group")?;
+                    let listener = ctx.on(&event, move |(), event_ctx| {
                         let closed = closed.clone();
                         async move {
                             assert_eq!(event_ctx.activation(), definition);
@@ -516,9 +516,22 @@ async fn dynamic_context_preserves_definition_owner_and_effects_beyond_the_call(
                             assert!(!closed.load(Ordering::SeqCst));
                             Ok(Break(1))
                         }
-                    })
+                    })?;
+                    Ok((listener, scope))
                 })
             }
+        })
+        .await
+        .unwrap();
+    let child = scope.ready().await.unwrap().activation.unwrap();
+    let definition = first.activation().unwrap();
+    let caller = broker.snapshot().activation;
+    scope
+        .run(move |ctx| async move {
+            assert_eq!(ctx.owner(), child);
+            assert_eq!(ctx.activation(), definition);
+            assert_eq!(ctx.caller(), caller);
+            Ok(())
         })
         .await
         .unwrap();
@@ -532,7 +545,10 @@ async fn dynamic_context_preserves_definition_owner_and_effects_beyond_the_call(
     assert_eq!(event.serial(&ctx, ()).await.unwrap(), Break(1));
     assert!(!closed.load(Ordering::SeqCst));
     listener.dispose().await.unwrap();
+    assert!(!closed.load(Ordering::SeqCst));
+    scope.dispose().await.unwrap();
     bounded(disposing).await.unwrap().unwrap();
+    assert!(closed.load(Ordering::SeqCst));
     assert_eq!(consumer.snapshot().state, Lifecycle::Active);
     bounded(rt.shutdown()).await.unwrap();
 }
