@@ -90,6 +90,9 @@ def receive():
         if value['command'] == 'hello':
             interface, dependencies = control['interface'], control['dependency_interfaces']
         field = business_field(value['command'])
+        if value['command'] == 'middleware_terminal' and not p.messages:
+            # The peer fixture checks its own submitted value by run id.
+            field = None
         if field:
             assert len(p.messages) == 1
             value['payload'] = dict(control, **{field:unbody(p.messages[0], signature(value)['args'])})

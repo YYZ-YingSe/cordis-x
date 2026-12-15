@@ -238,24 +238,29 @@ impl Middlewares {
         }
         let calls = self.calls.clone();
         let run_id = run.clone();
+        // The caller owns the original input until this run settles. Keeping
+        // the Bytes alive makes an identical slice unambiguous without
+        // scanning the body or relying on a hash of mutable data.
+        let original = args.clone();
         let result = middleware
             .run(ctx, Body::from_bytes(args), move |args, ctx| {
                 let (run, session, calls) = (run.clone(), session.clone(), calls.clone());
+                let original = original.clone();
                 async move {
                     let result = async {
                         let _call_slot = calls.slots.acquire().ok_or(Error::Overloaded)?;
                         let call = format!("w{}", _call_slot.id);
+                        let control = json!({"run":run,"call":call});
+                        let args = args.into_bytes().map_err(Error::InvalidInput)?;
+                        let payload = if std::ptr::eq(&original[..], &args[..]) {
+                            Payload::from(control)
+                        } else {
+                            Payload::with_message(control, args)
+                        };
                         session
                             .upgrade()
                             .ok_or_else(|| Error::HostLost("terminal host lost".into()))?
-                            .scoped_payload(
-                                &ctx,
-                                "middleware_terminal",
-                                Payload::with_message(
-                                    json!({"run":run,"call":call}),
-                                    args.into_bytes().map_err(Error::InvalidInput)?,
-                                ),
-                            )
+                            .scoped_payload(&ctx, "middleware_terminal", payload)
                             .await
                     }
                     .await;

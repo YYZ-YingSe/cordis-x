@@ -116,6 +116,16 @@ fn registry(trace: Trace) -> Registry {
     registry
 }
 
+#[tokio::test]
+async fn instance_subscribers_observe_configuration_without_runtime_churn() {
+    let runtime = Runtime::new();
+    let loader = Loader::new(runtime.clone(), Registry::new());
+    let mut changes = loader.subscribe_instances();
+    loader.apply(Configuration::default()).await.unwrap();
+    bounded(changes.changed()).await.unwrap();
+    runtime.shutdown().await.unwrap();
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn keyed_update_preserves_unaffected_instances_and_restarts_only_dependency_consumers() {
     let rt = Runtime::new();

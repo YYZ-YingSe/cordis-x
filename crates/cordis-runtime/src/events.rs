@@ -563,7 +563,7 @@ impl<T: Send + 'static, R: Send + 'static> Middleware<T, R> {
             .lock()
             .unwrap()
             .snapshot::<MiddlewareHandler<T, R>>(&self.slot, true)?;
-        let handlers = handlers
+        let handlers: Vec<_> = handlers
             .into_iter()
             .filter_map(|handler| {
                 let mut admitted = vec![handler.gate.enter(false, false).ok()?];
@@ -576,15 +576,21 @@ impl<T: Send + 'static, R: Send + 'static> Middleware<T, R> {
             })
             .collect();
         let (context, authority, pins) = context.operation_context()?;
-        let chain = Arc::new(Chain {
-            handlers,
-            context,
-            terminal: Arc::new(move |value, ctx| Box::pin(terminal(value, ctx))),
-        });
         let (tx, rx) = oneshot::channel();
         let diagnostics = inner.clone();
         inner.executor.spawn(async move {
-            let result = run_chain(chain.clone(), 0, input).await;
+            // Only admitted handlers need a shared continuation. The terminal
+            // still runs in the owned task if the caller drops its wait.
+            let result = if handlers.is_empty() {
+                protected(async { terminal(input, context).await }).await
+            } else {
+                let chain = Arc::new(Chain {
+                    handlers,
+                    context,
+                    terminal: Arc::new(move |value, ctx| Box::pin(terminal(value, ctx))),
+                });
+                run_chain(chain, 0, input).await
+            };
             authority.expire();
             drop(pins);
             if let Err(error) = &result {

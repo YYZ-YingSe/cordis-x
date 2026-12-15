@@ -134,7 +134,9 @@ impl Effect {
                 }
                 effect.observation.result.send_replace(Some(result));
                 if let Some(inner) = effect.context.inner.upgrade() {
-                    inner.notify();
+                    // Effect status is observable, but releasing an effect alone
+                    // does not change the kernel's instance graph.
+                    inner.notify_observers();
                 }
             });
         }

@@ -1,4 +1,5 @@
 #pragma once
+#include <optional>
 #include <cordis/core/retention.hpp>
 #include <cordis/core/observation.hpp>
 #include "context.hpp"
@@ -97,6 +98,7 @@ class MiddlewareRegistry {
   };
   struct Terminal {
     TerminalCallback callback;
+    Message original;
     bool used = false;
   };
   std::mutex mutex;
@@ -163,7 +165,7 @@ public:
       if (next_run == UINT64_MAX) throw Refusal("exhausted", "identity space exhausted");
 
       id = "q" + std::to_string(++next_run);
-      runs.emplace(id, Terminal{std::move(callback), false});
+      runs.emplace(id, Terminal{std::move(callback), args});
     }
     struct Guard {
       MiddlewareRegistry &registry;
@@ -229,8 +231,8 @@ public:
                                   });
     });
   }
-  Async<Payload> terminal(std::string id, std::string call, Message args,
-                          Context ctx) {
+  Async<Payload> terminal(std::string id, std::string call,
+                          std::optional<Message> args, Context ctx) {
     auto admission = admit(call);
     TerminalCallback callback;
     {
@@ -239,10 +241,12 @@ public:
       if (found == runs.end() || found->second.used)
         throw Refusal("closed", "terminal unavailable");
       found->second.used = true;
+      if (!args)
+        args = found->second.original;
       callback = found->second.callback;
     }
     co_return co_await outcome([&] {
-      return native::with_cleanup([&] { return callback(args, ctx); },
+      return native::with_cleanup([&] { return callback(*args, ctx); },
                                   [ctx] { return ctx.finish(); });
     });
   }

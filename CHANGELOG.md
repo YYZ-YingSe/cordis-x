@@ -8,6 +8,11 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Runtime and Loader expose `subscribe_instances()` for observers that can ignore effect-only completions. Loader subscriptions include configuration changes. Full subscriptions still report effect completions.
+  Runtime 和 Loader 的 `subscribe_instances()` 可用于观察实例变化，单独的副作用清理完成不会触发通知。Loader 同时报告配置变化。完整订阅仍报告副作用清理完成。
+- Update the Session host and process SDKs together. A `middleware_terminal` callback with zero business messages uses the input retained by that run. One message replaces it, even when the replacement is empty. The terminal keeps its invocation context and cleanup lifetime.
+  Session 宿主和进程 SDK 需要一起更新。`middleware_terminal` 回调携带零条业务消息时使用本次调用保存的输入，携带一条时使用替换正文，包括零字节正文。终端的调用上下文和清理责任保持不变。
+
 - Interface exports can reuse a host-confirmed definition within one plugin activation. Each object still has its own reference, caller context and cleanup. The export protocol changed across Process, HTTP, ABI and Wasm. Update the host and SDKs together and regenerate bindings. Rust `Descriptor::digest()` now borrows the cached string.
   同一次插件激活中，导出对象可复用宿主已确认的接口定义。每个对象仍独立登记、按实际调用方执行并单独释放。Process、HTTP、ABI 和 Wasm 的导出协议同时变更，需一起更新宿主与 SDK 并重新生成绑定。Rust 的 `Descriptor::digest()` 现在返回缓存摘要的借用。
 

@@ -107,6 +107,18 @@ int main() {
   }
   peer.reply(request, 3);
   check(test::json(run.get()) == 3);
+  auto original_run = executor.start([&] {
+    return context().waterfall(
+        "request", test::body(7),
+        [](auto v, auto) -> cordis::Async<cordis::Message> { co_return v; });
+  });
+  auto original_request = peer.next();
+  check(test::json(executor
+                       .wait(registry->terminal("q2", "w0:4", std::nullopt,
+                                                context()))
+                       .one()) == 7);
+  peer.reply(original_request, 7);
+  check(test::json(original_run.get()) == 7);
   for (auto req : requests)
     peer.reply(req, nullptr);
   for (auto &wait : waits)

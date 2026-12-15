@@ -164,8 +164,10 @@ export async function serve(service: Service, connection: Connection, endpoint?:
     outcome: { kind, error: { code, message } },
   });
   const executeRequest = async (request: Request): Promise<Payload> => {
-    const bodies=['call','resource_acquire','resource_call','event_call','middleware_call','middleware_terminal','reference_call'].includes(request.command)?1:0;
-    if(request.payload.messages.length!==bodies) throw new Refusal('invalid_argument','unexpected business message count');
+    const count = request.payload.messages.length;
+    const bodies = ['call','resource_acquire','resource_call','event_call','middleware_call','reference_call'].includes(request.command) ? 1 : 0;
+    if (request.command === 'middleware_terminal' ? count > 1 : count !== bodies)
+      throw new Refusal('invalid_argument', 'unexpected business message count');
     if (
       Object.keys(request).length !== 5 ||
       !/^[0-9a-f]{32}$/.test(request.session) ||
@@ -351,7 +353,7 @@ export async function serve(service: Service, connection: Connection, endpoint?:
         if (typeof payload.run !== 'string')
           throw new Refusal('invalid_argument', 'invalid middleware run');
         return scoped(() =>
-          middlewares.terminal(payload.run as string, payload.call as string, one(request.payload), ctx),
+          middlewares.terminal(payload.run as string, payload.call as string, request.payload.messages[0], ctx),
         );
       }
       if (

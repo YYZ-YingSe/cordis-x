@@ -383,11 +383,11 @@ class Host {
     const std::size_t bodies =
         command == "call" || command == "resource_acquire" ||
                 command == "resource_call" || command == "event_call" ||
-                command == "middleware_call" ||
-                command == "middleware_terminal" || command == "reference_call"
+                command == "middleware_call" || command == "reference_call"
             ? 1
             : 0;
-    if (request.payload.messages.size() != bodies)
+    const auto count = request.payload.messages.size();
+    if (command == "middleware_terminal" ? count > 1 : count != bodies)
       throw Refusal("invalid_argument", "unexpected business message count");
     const auto &payload = request.payload.control;
     if (command == "hello") {
@@ -620,7 +620,10 @@ class Host {
             if (command == "middleware_terminal")
               co_return (co_await middlewares->terminal(
                   payload.at("run").get<std::string>(), call,
-                  request.payload.one(), ctx));
+                  request.payload.messages.empty()
+                      ? std::nullopt
+                      : std::optional{request.payload.one()},
+                  ctx));
             const auto grant = payload.at("next").get<std::string>();
             if (grant.size() != 32 ||
                 !std::all_of(grant.begin(), grant.end(), [](char c) {

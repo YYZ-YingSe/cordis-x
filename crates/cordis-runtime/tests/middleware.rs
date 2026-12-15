@@ -22,6 +22,21 @@ async fn owner(runtime: &Runtime, name: &str) -> (PluginHandle, Context) {
 }
 
 #[tokio::test]
+async fn effect_completion_only_wakes_full_observers() {
+    let runtime = Runtime::new();
+    let (plugin, ctx) = owner(&runtime, "observed").await;
+    let effect = ctx.defer("independent", |_| async { Ok(()) }).unwrap();
+    let mut all = runtime.subscribe();
+    let mut instances = runtime.subscribe_instances();
+    effect.dispose().await.unwrap();
+    all.changed().await.unwrap();
+    assert!(!instances.has_changed().unwrap());
+    plugin.dispose().await.unwrap();
+    instances.changed().await.unwrap();
+    runtime.shutdown().await.unwrap();
+}
+
+#[tokio::test]
 async fn middleware_effects_belong_to_each_invoking_scope() {
     let runtime = Runtime::new();
     let (provider, definition) = owner(&runtime, "handler").await;

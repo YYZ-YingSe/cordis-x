@@ -127,6 +127,8 @@ while True:
         else:
             reverse(request, 'middleware_dispose', {'handler': 'm1', 'grant': '0' * 32 if method == 'forged' else grant})
     elif command in ('middleware_call', 'middleware_terminal'):
+        if command == 'middleware_terminal':
+            assert payload['run'] == 'q1' and 'args' not in payload
         record('started')
         running = request
         old_context = payload['context']

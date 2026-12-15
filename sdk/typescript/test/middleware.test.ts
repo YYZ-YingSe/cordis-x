@@ -69,6 +69,29 @@ test('next is single-use, expires, and detached next waits drain before callback
   await disposal;
   assert.equal(registry.released, true);
 });
+test('terminal reuses its own submitted bytes, including when runs finish out of order', async () => {
+  const { registry, ctx, reply } = setup();
+  const input = body(2);
+  const first = ctx().waterfall('request', input);
+  input.fill(0);
+  const second = ctx().waterfall('request', body(9));
+  assert.deepEqual(await registry.terminal('q2', 'w0:1', undefined, ctx()), payload(null, body(9)));
+  assert.deepEqual(await registry.terminal('q1', 'w0:2', undefined, ctx()), payload(null, body(2)));
+  reply(1, 9);
+  reply(0, 2);
+  assert.deepEqual(await Promise.all([first, second]), [body(2), body(9)]);
+  assert.equal(registry.released, true);
+});
+
+test('an explicit empty replacement does not select the original message', async () => {
+  const { registry, ctx, reply } = setup();
+  const running = ctx().waterfall('request', body(1));
+  const empty = new Uint8Array();
+  assert.deepEqual(await registry.terminal('q1', 'w0:1', empty, ctx()), payload(null, empty));
+  reply(0, 1);
+  await running;
+});
+
 test('business failures reach the response outcome; terminal runs once and short circuits release unused callbacks', async () => {
   const { registry, ctx, next, reply } = setup();
   const registration = ctx().middleware('request', () => {

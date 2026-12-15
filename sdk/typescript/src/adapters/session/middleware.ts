@@ -53,7 +53,7 @@ export class MiddlewareRegistration {
   }
 }
 type Entry = { callback?: MiddlewareCallback; running: number };
-type Terminal = { callback: TerminalCallback; used: boolean };
+type Terminal = { callback: TerminalCallback; original: Message; used: boolean };
 export class MiddlewareRegistry {
   private handlers = new Map<string, Entry>();
   private runs = new Map<string, Terminal>();
@@ -100,9 +100,12 @@ export class MiddlewareRegistry {
   ): Promise<Message> {
     this.check(middleware);
     const run = this.nextRun.next('q');
-    this.runs.set(run, { callback, used: false });
+    // Callers can mutate their Uint8Array as soon as run returns a promise.
+    // Retain the exact bytes submitted for this invocation only.
+    const original = new Uint8Array(args);
+    this.runs.set(run, { callback, original, used: false });
     try {
-      const result=one(await channel.requestPayload('middleware_run', payload({ context, middleware, run }, args)));
+      const result=one(await channel.requestPayload('middleware_run', payload({ context, middleware, run }, original)));
       this.runs.delete(run);
       return result;
     } catch(error) {
@@ -140,13 +143,13 @@ export class MiddlewareRegistry {
       finish();
     }
   }
-  async terminal(run: string, call: string, args: Message, ctx: Context): Promise<Payload> {
+  async terminal(run: string, call: string, args: Message | undefined, ctx: Context): Promise<Payload> {
     const entry = this.runs.get(run);
     if (!entry || entry.used) throw new Refusal('closed', 'terminal unavailable');
     const finish = this.admit(call);
     entry.used = true;
     try {
-      return await this.outcome(() => entry.callback(args, ctx));
+      return await this.outcome(() => entry.callback(args ?? entry.original, ctx));
     } finally {
       await ctx.finish();
       finish();

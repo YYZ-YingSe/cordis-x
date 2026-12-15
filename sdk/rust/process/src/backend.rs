@@ -490,16 +490,23 @@ impl Process {
                 if !self.bindings.middleware.contains_key(&name) {
                     return Err(refused("undeclared_middleware", name));
                 }
+                let encoded = args
+                    .encode(None)
+                    .map_err(|e| refused("invalid_argument", e))?;
+                let original = encoded.clone();
                 let shape = signature.clone();
                 let callback: WireCallback = Rc::new(move |ctx, payload| {
+                    let original = original.clone();
                     let terminal = terminal.clone();
                     let shape = shape.clone();
                     Box::pin(async move {
-                        let input = cordis_sdk_core::Message::from_bytes(
-                            shape.args.clone(),
-                            payload.one().map_err(unknown)?,
-                        )
-                        .map_err(|e| refused("invalid_argument", e))?;
+                        let bytes = if payload.messages.is_empty() {
+                            original
+                        } else {
+                            payload.one().map_err(unknown)?
+                        };
+                        let input = cordis_sdk_core::Message::from_bytes(shape.args.clone(), bytes)
+                            .map_err(|e| refused("invalid_argument", e))?;
                         let value = terminal(ctx, input)
                             .await
                             .map_err(|e| e.check_declared(&shape.errors, "terminal errors"))?;
@@ -510,8 +517,7 @@ impl Process {
                 let id = self.registry.insert_payload('q', callback)?;
                 let input = Payload::with_message(
                     json!({"context":self.token,"middleware":name,"run":id}),
-                    args.encode(None)
-                        .map_err(|e| refused("invalid_argument", e))?,
+                    encoded,
                 );
                 let result = self.channel.request_payload("middleware_run", input).await;
                 if !matches!(result, Err(Failure::Unknown(_))) {

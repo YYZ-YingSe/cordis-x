@@ -263,6 +263,16 @@ impl Loader {
         }
     }
 
+    /// Observe configuration and runtime instance changes, excluding
+    /// effect-only completions. Both ends of an apply are still observed,
+    /// including changes to desired entries while old instances drain.
+    pub fn subscribe_instances(&self) -> LoaderChanges {
+        LoaderChanges {
+            configuration: self.changed.subscribe(),
+            runtime: self.runtime.subscribe_instances(),
+        }
+    }
+
     /// A preview executes factory validation but no plugin effects. Apply always
     /// recomputes its plan; a preview does not reserve runtime slots.
     pub async fn plan(&self, config: Configuration) -> Result<Plan> {

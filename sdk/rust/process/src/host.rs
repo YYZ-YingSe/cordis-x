@@ -143,17 +143,14 @@ impl<P: Plugin> Host<P> {
         )
     }
     async fn execute(&self, request: &Request) -> Result<Payload> {
-        let bodies = usize::from(matches!(
-            request.command.as_str(),
-            "call"
-                | "resource_acquire"
-                | "resource_call"
-                | "reference_call"
-                | "event_call"
-                | "middleware_call"
-                | "middleware_terminal"
-        ));
-        if request.payload.messages.len() != bodies {
+        let count = request.payload.messages.len();
+        let valid = match request.command.as_str() {
+            "middleware_terminal" => count <= 1,
+            "call" | "resource_acquire" | "resource_call" | "reference_call" | "event_call"
+            | "middleware_call" => count == 1,
+            _ => count == 0,
+        };
+        if !valid {
             return Err(refused(
                 "invalid_argument",
                 "unexpected business message count",

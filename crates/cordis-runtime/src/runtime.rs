@@ -124,6 +124,7 @@ pub(crate) struct Inner {
     pub state: Mutex<State>,
     pub executor: Handle,
     pub changed: watch::Sender<u64>,
+    instances_changed: watch::Sender<u64>,
     pub events: Mutex<crate::events::Registry>,
     pub retained: Mutex<Vec<Weak<crate::retention::Pin>>>,
     pub references: Mutex<crate::reference::Registry>,
@@ -149,6 +150,7 @@ impl Runtime {
             inner: Arc::new(Inner {
                 executor: Handle::current(),
                 changed,
+                instances_changed: watch::channel(0).0,
                 events: Mutex::default(),
                 retained: Mutex::default(),
                 references: Mutex::default(),
@@ -182,6 +184,14 @@ impl Runtime {
     /// Values are wake-up counters, not a lossless event log or configuration revisions.
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.inner.changed.subscribe()
+    }
+
+    /// Wake when instance snapshots may have changed, including ownership,
+    /// replacement and retirement. Effect-only completions do not change
+    /// these snapshots. Use `subscribe` when observing effect status as well.
+    /// Subscribe before reading snapshots. Multiple changes can coalesce.
+    pub fn subscribe_instances(&self) -> watch::Receiver<u64> {
+        self.inner.instances_changed.subscribe()
     }
 
     /// Validate a proposed replacement against all current declarations, including
@@ -253,6 +263,12 @@ impl Inner {
         diagnostics.push_back(error);
     }
     pub fn notify(&self) {
+        self.instances_changed
+            .send_modify(|revision| *revision += 1);
+        self.notify_observers();
+    }
+
+    pub(crate) fn notify_observers(&self) {
         self.changed.send_modify(|revision| *revision += 1);
     }
 
