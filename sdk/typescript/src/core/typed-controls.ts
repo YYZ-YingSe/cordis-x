@@ -2,7 +2,7 @@ import type { Validation } from './validation.ts';
 import type { Message } from './message.ts';
 /** Typed views of runtime-owned capabilities. Wrappers never extend authority. */
 import type { Context } from './context.ts';
-import type { Child, Dispatch, MiddlewareRegistration, Next as RawNext, Subscription } from './handles.ts';
+import type { Child, Dispatch, MiddlewareRegistration, Next as RawNext, Subscription, TerminalCallback } from './handles.ts';
 import type { MessageContract, MethodContract } from './contract.ts';
 import type { MessageCodec } from './protobuf.ts';
 import type { Value } from './value.ts';
@@ -109,14 +109,27 @@ export class Middleware<A, R> {
       return output(response, this.signature.result, this.resultCodec, ctx.validation);
     });
   }
-  async run(ctx: Context, args: A, terminal: (ctx: Context, args: A) => Promise<R>): Promise<R> {
+  private async dispatch(ctx: Context, args: A, terminal: TerminalCallback): Promise<R> {
     const encoded = argument(args, this.signature.args, this.argsCodec, ctx.validation);
-    const value = await checked(this.signature.errors, () => ctx.waterfall(this.alias, encoded, async (value, current) => {
+    const value = await checked(this.signature.errors, () => ctx.waterfall(this.alias, encoded, terminal));
+    return result(value, this.signature.result, this.resultCodec, ctx.validation);
+  }
+  run(ctx: Context, args: A, terminal: (ctx: Context, args: A) => Promise<R>): Promise<R> {
+    return this.dispatch(ctx, args, async (value, current) => {
       const args = input(value, this.signature.args, this.argsCodec, ctx.validation);
       const response = await checked(this.signature.errors, () => terminal(current, args));
       return output(response, this.signature.result, this.resultCodec, ctx.validation);
-    }));
-    return result(value, this.signature.result, this.resultCodec, ctx.validation);
+    });
+  }
+  /** Snapshot the default before dispatch. Only the end of the chain returns
+   * it. Every handler can still replace the result or reject the invocation. */
+  async runWithDefault(ctx: Context, args: A, defaultResult: R): Promise<R> {
+    const fixed = output(defaultResult, this.signature.result, this.resultCodec, ctx.validation);
+    return this.dispatch(ctx, args, value => {
+      // A handler may have replaced the input. Preserve the receiving policy.
+      if (ctx.validation !== 'contract') input(value, this.signature.args, this.argsCodec, ctx.validation);
+      return fixed;
+    });
   }
 }
 export class Factory<C> {

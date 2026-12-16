@@ -154,19 +154,50 @@ impl<A: Codec + 'static, R: Codec + 'static> Middleware<A, R> {
         Fut: Future<Output = Result<R>> + 'static,
     {
         let signature = self.signature;
-        let args = argument(args, &signature.args.with_validation(ctx.validation()))?;
         let terminal = Rc::new(terminal);
-        let value = ctx
-            .run(self.alias, signature, args, move |ctx, value| {
-                let terminal = terminal.clone();
-                async move {
-                    let args = input(value, &signature.args)?;
-                    let value = terminal(ctx, args)
-                        .await
-                        .map_err(|e| e.check_declared(&signature.errors, "terminal"))?;
-                    output(value, &signature.result)
+        self.dispatch(ctx, args, move |ctx, value| {
+            let terminal = terminal.clone();
+            async move {
+                let args = input(value, &signature.args)?;
+                let value = terminal(ctx, args)
+                    .await
+                    .map_err(|e| e.check_declared(&signature.errors, "terminal"))?;
+                output(value, &signature.result)
+            }
+        })
+        .await
+    }
+
+    /// Bind the default once for this call. Only the terminal returns it.
+    /// The runtime still owns admission, continuation and error delivery.
+    pub async fn run_with_default(&self, ctx: &Context, args: A, default_result: R) -> Result<R> {
+        let signature = self.signature;
+        let fixed = output(
+            default_result,
+            &signature.result.with_validation(ctx.validation()),
+        )?;
+        self.dispatch(ctx, args, move |_, value| {
+            let fixed = fixed.clone();
+            async move {
+                // The backend attaches the receiving policy even to a replacement.
+                if value.validation().checks_fields() {
+                    input::<A>(value, &signature.args)?;
                 }
-            })
+                Ok(fixed)
+            }
+        })
+        .await
+    }
+
+    async fn dispatch<F, Fut>(&self, ctx: &Context, args: A, terminal: F) -> Result<R>
+    where
+        F: Fn(Context, crate::Message) -> Fut + 'static,
+        Fut: Future<Output = Result<crate::Message>> + 'static,
+    {
+        let signature = self.signature;
+        let args = argument(args, &signature.args.with_validation(ctx.validation()))?;
+        let value = ctx
+            .run(self.alias, signature, args, terminal)
             .await
             .map_err(|e| e.check_declared(&signature.errors, "middleware"))?;
         result(value, &signature.result.with_validation(ctx.validation()))

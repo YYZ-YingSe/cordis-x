@@ -125,6 +125,15 @@ Middleware callbacks use the invoking operation’s owner and the handler’s im
 
 The portable SDKs expose services, resources, dependency calls, events, middleware, child plugins, scopes, tasks, and cleanup effects. Backend capabilities remain explicit: the basic Wasm world exports services and resources; the managed world also imports host context operations.
 
+For typed middleware, use `run(ctx, args, terminal)` when the terminal consumes
+the final input. To supply a fixed result, use `run_with_default(&ctx, args, decision)`
+in Rust, `run_with_default(ctx, args, decision)` in C++ or
+`runWithDefault(ctx, args, decision)` in TypeScript. The SDK snapshots the
+result before dispatch and returns it only at the end of the chain. Handlers
+can still rewrite inputs, short-circuit, reject or change the returned result.
+Contract bindings skip decoding the unused terminal input. Checked and audit
+bindings still check replacements.
+
 Business DTOs have no implicit total string/bytes or collection-node quota. Declared field constraints, depth and cycle checks still apply. Native, C ABI and component payloads do not inherit a Process limit. Process/HTTP use the host's `ProcessSpec.frame_capacity` (1 MiB deployment default), communicated to Rust/C++/TypeScript peers during initialization. Physical readers check capacity before allocation; bounded operation, connection and output slots retain ownership through settlement. Allocation, protobuf representation, control metadata and Wasm Store limits still apply. Applications pass complete typed values, not transport chunks.
 
 Ordinary Process and managed Wasm calls have no default execution deadline. Hosts can select an `execution_timeout`; initialization and actual cancellation/cleanup use separate deadlines. Dropping a business-call waiter does not cancel the operation. Framework timers, cancellation notifications, join/ready waits and state queries are observations; dropping a waiter withdraws only that observation; callback shutdown drains their completion acknowledgements, not their original deadlines.

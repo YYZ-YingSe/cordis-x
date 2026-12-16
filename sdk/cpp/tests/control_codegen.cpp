@@ -33,7 +33,54 @@ int main() {
     handler = callback;
     co_return Effect([]() -> Async<void> { co_return; });
   };
-  Context ctx(std::move(ops));
+  // Deliver a replacement at the receiving binding, just as a preceding
+  // handler that used next with different arguments would do.
+  auto terminal_context = Context(ops);
+  ops.run = [&](std::string alias, Message args, auto terminal) -> Async<Message> {
+    assert(alias == "request");
+    switch (protobuf::decode_binary<workflows::Tick>(args).value()) {
+    case 0:
+      throw Refusal("denied", "policy");
+    case 1:
+      co_return tick(42);
+    case 2:
+      co_return co_await terminal(terminal_context, Message(""));
+    case 3:
+      co_return co_await terminal(terminal_context, Message(tick(8).bytes() + "\x78\x01"));
+    default:
+      co_return co_await terminal(terminal_context, tick(8));
+    }
+  };
+  Context ctx(ops);
+  Number fixed;
+  fixed.set_value(9);
+  auto run_fixed = [&](Validation policy, int n) {
+    ops.validation = policy;
+    terminal_context = Context(ops);
+    workflows::Tick args;
+    args.set_value(n);
+    auto running = Controls::request().run_with_default(terminal_context, args, fixed);
+    return executor.wait(std::move(running)).value();
+  };
+  assert(run_fixed(Validation::Contract, 4) == 9);
+  assert(run_fixed(Validation::Checked, 1) == 42);
+  assert(run_fixed(Validation::Checked, 3) == 9);
+  for (int n : {0, 2, 3}) {
+    try {
+      run_fixed(n == 3 ? Validation::Audit : Validation::Checked, n);
+      assert(false);
+    } catch (const Refusal &error) {
+      assert(error.code == (n == 0 ? "denied" : "invalid_argument"));
+    }
+  }
+  workflows::Tick args;
+  args.set_value(4);
+  assert(executor.wait(Controls::request().run(
+             ctx, args, [](Context, workflows::Tick value) -> Async<Number> {
+               Number result;
+               result.set_value(value.value());
+               co_return result;
+             })).value() == 8);
   int entered = 0;
   // A temporary generated control object is destroyed before this lazy call
   // starts.

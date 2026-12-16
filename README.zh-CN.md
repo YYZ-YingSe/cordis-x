@@ -122,6 +122,13 @@ process.bindings = bindings;
 
 可移植 SDK 提供服务、资源、依赖调用、事件、中间件、子插件、作用域、任务和清理副作用。不同后端的能力仍然明确区分：基础 Wasm world 导出服务和资源，managed world 还可以导入宿主 Context 操作。
 
+类型化中间件的末尾需要使用最终输入时，调用 `run(ctx, args, terminal)`。
+如果末尾只返回固定结果，Rust 使用 `run_with_default(&ctx, args, decision)`，
+C++ 使用 `run_with_default(ctx, args, decision)`，TypeScript 使用
+`runWithDefault(ctx, args, decision)`。SDK 在派发前保存本次结果快照，
+仅在到达链末尾时返回。处理方仍可改写输入、提前返回、拒绝或修改返回结果。
+contract 模式省去末尾未使用的输入解码，checked 和 audit 仍核验替换后的输入。
+
 业务 DTO 不设隐式字符串/bytes 总额或集合节点配额，保留字段声明、深度和循环引用检查。Native、C ABI 和组件 Payload 不继承 Process 限额。Process/HTTP 由宿主的 `ProcessSpec.frame_capacity` 指定容量（部署默认 1 MiB），初始化时统一传给 Rust/C++/TypeScript；物理读入先检查容量再分配，在途操作、连接和输出槽位保持有界且持有到操作结算。内存分配、protobuf 表示、控制元数据与 Wasm Store 限制仍生效。应用传完整类型值，不编写传输分块协议。
 
 Process 和 managed Wasm 的普通调用默认没有执行期限。宿主可显式设置 `execution_timeout`；初始化、实际取消后的排空与清理使用独立期限。丢弃等待不等于取消操作。

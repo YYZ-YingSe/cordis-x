@@ -141,8 +141,15 @@ template <class A, class R> class Middleware {
         signature.at("errors"), [&] { return terminal(ctx, std::move(args)); });
     co_return output(std::move(response), signature.at("result"), ctx.validation());
   }
-  static Async<R> run_impl(Middleware self, Context ctx, A args,
-                           Terminal terminal) {
+  static Async<Message> terminal_call(Message fixed, Value signature,
+                                      Context ctx, Message value) {
+    // A replacement still crosses the terminal's checked or audit boundary.
+    if (ctx.validation() != Validation::Contract)
+      (void)input<A>(value, signature.at("args"), ctx.validation());
+    co_return fixed;
+  }
+  template <class End>
+  static Async<R> run_impl(Middleware self, Context ctx, A args, End terminal) {
     auto encoded = argument(std::move(args), self.signature_.at("args"), ctx.validation());
     auto value = co_await checked(self.signature_.at("errors"), [&] {
       return ctx.run(self.alias_, std::move(encoded),
@@ -165,6 +172,13 @@ public:
   Async<R> run(Context ctx, A args, Terminal terminal) const {
     return run_impl(*this, std::move(ctx), std::move(args),
                     std::move(terminal));
+  }
+  /// Snapshot the default for this invocation. Handlers may still return
+  /// early, change the result of next or reject the call.
+  Async<R> run_with_default(Context ctx, A args, R default_result) const {
+    auto fixed = output(std::move(default_result), signature_.at("result"),
+                        ctx.validation());
+    return run_impl(*this, std::move(ctx), std::move(args), std::move(fixed));
   }
 };
 template <class C> class Factory {

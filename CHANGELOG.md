@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Typed middleware accepts a per-call default result via `run_with_default` in Rust and C++ or `runWithDefault` in TypeScript. Contract-mode terminals skip decoding unused inputs. Handlers and binding policies stay in effect.
+  Rust 和 C++ 的 `run_with_default`、TypeScript 的 `runWithDefault` 支持为单次中间件调用指定固定结果。contract 模式下链末尾省去未使用的输入解码，处理方和绑定校验策略仍然生效。
+
 - Runtime and Loader expose `subscribe_instances()` for observers that can ignore effect-only completions. Loader subscriptions include configuration changes. Full subscriptions still report effect completions.
   Runtime 和 Loader 的 `subscribe_instances()` 可用于观察实例变化，单独的副作用清理完成不会触发通知。Loader 同时报告配置变化。完整订阅仍报告副作用清理完成。
 - Update the Session host and process SDKs together. A `middleware_terminal` callback with zero business messages uses the input retained by that run. One message replaces it, even when the replacement is empty. The terminal keeps its invocation context and cleanup lifetime.

@@ -27,6 +27,93 @@ impl Codec for Text {
 }
 
 #[test]
+fn fixed_terminal_keeps_chain_results_and_validates_replacements() {
+    use cordis_sdk_core::{
+        Context, FutureResult, LocalFuture, Method, Validation,
+        backend::{Backend, Observation, Operation, Reply},
+        typed::Middleware,
+    };
+    use std::{
+        any::Any,
+        rc::Rc,
+        task::{Context as PollContext, Poll, Waker},
+    };
+
+    struct Chain(Validation);
+    impl Backend for Chain {
+        fn validation(&self) -> Validation {
+            self.0
+        }
+        fn submit(&self, operation: Operation) -> LocalFuture<Reply> {
+            let ctx = Context::from_backend(Rc::new(Chain(self.0)));
+            Box::pin(async move {
+                let Operation::Run { args, terminal, .. } = operation else {
+                    panic!("expected middleware dispatch");
+                };
+                let replacement = match args.into_typed::<Text>().unwrap().value.as_str() {
+                    "stop" => return Ok(Reply::Message(Message::new(text("early")).unwrap())),
+                    "deny" => return Err(cordis_sdk_core::refused("denied", "policy")),
+                    "invalid" => Message::from_bytes(Text::contract().clone(), vec![0xff].into()),
+                    "unknown" => {
+                        Message::from_bytes(Text::contract().clone(), vec![0x78, 1].into())
+                    }
+                    _ => Message::new(text("rewritten")),
+                };
+                terminal(ctx, replacement.unwrap())
+                    .await
+                    .map(Reply::Message)
+            })
+        }
+        fn observe(&self, _: Observation) -> FutureResult {
+            panic!("unexpected observation")
+        }
+        fn as_any(&self) -> &dyn Any {
+            self
+        }
+    }
+    fn text(value: &str) -> Text {
+        Text {
+            value: value.into(),
+        }
+    }
+    fn ready<T>(future: impl Future<Output = T>) -> T {
+        let mut future = std::pin::pin!(future);
+        match future
+            .as_mut()
+            .poll(&mut PollContext::from_waker(Waker::noop()))
+        {
+            Poll::Ready(value) => value,
+            Poll::Pending => panic!("test adapter is synchronous"),
+        }
+    }
+    static SIGNATURE: LazyLock<Method> =
+        LazyLock::new(|| Method::new(Text::contract().clone(), Text::contract().clone()));
+    let request = Middleware::<Text, Text>::new("request", &SIGNATURE);
+    let fixed = |policy, value| {
+        let ctx = Context::from_backend(Rc::new(Chain(policy)));
+        ready(request.run_with_default(&ctx, text(value), text("default")))
+    };
+    assert_eq!(fixed(Validation::Contract, "go").unwrap(), text("default"));
+    assert_eq!(fixed(Validation::Checked, "stop").unwrap(), text("early"));
+    assert!(
+        matches!(fixed(Validation::Checked, "deny"), Err(Failure::Refused(e)) if e.code == "denied")
+    );
+    assert!(
+        matches!(fixed(Validation::Checked, "invalid"), Err(Failure::Refused(e)) if e.code == "invalid_argument")
+    );
+    assert_eq!(
+        fixed(Validation::Checked, "unknown").unwrap(),
+        text("default")
+    );
+    assert!(
+        matches!(fixed(Validation::Audit, "unknown"), Err(Failure::Refused(e)) if e.code == "invalid_argument")
+    );
+    let ctx = Context::from_backend(Rc::new(Chain(Validation::Contract)));
+    let result = ready(request.run(&ctx, text("go"), |_, input| async move { Ok(input) }));
+    assert_eq!(result.unwrap(), text("rewritten"));
+}
+
+#[test]
 fn typed_boundaries_validate_and_convert_even_with_a_custom_codec() {
     let text = "\0\"\\\n中文🦀".repeat(100);
     assert_eq!(
