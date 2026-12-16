@@ -17,7 +17,8 @@ message NullableBool {
 message Fixed3 { repeated double values = 1 [(cordis.schema.exact_size) = 3]; }
 message Row { repeated sint64 values = 1; }
 message Rows { repeated Row values = 1; }
-message Users { repeated User values = 1; }
+message Users { repeated User values = 1 [(cordis.schema.shared_list) = true]; }
+message EventCheck { string id = 1; Event event = 2; }
 message User { optional uint64 id = 1 [(cordis.schema.required) = true]; string name = 2; }
 message UserMap { map<string,User> values = 1; }
 message MapOfMaps { map<string,UserMap> values = 1; }

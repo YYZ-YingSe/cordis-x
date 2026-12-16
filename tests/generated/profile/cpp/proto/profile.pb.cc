@@ -540,6 +540,35 @@ struct MapOfMaps_ValuesEntry_DoNotUseDefaultTypeInternal {
 PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 MapOfMaps_ValuesEntry_DoNotUseDefaultTypeInternal _MapOfMaps_ValuesEntry_DoNotUse_default_instance_;
 
+inline constexpr EventCheck::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    ::_pbi::ConstantInitialized) noexcept
+      : _cached_size_{0},
+        id_(
+            &::google::protobuf::internal::fixed_address_empty_string,
+            ::_pbi::ConstantInitialized()),
+        event_{nullptr} {}
+
+template <typename>
+constexpr EventCheck::EventCheck(::_pbi::ConstantInitialized)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(EventCheck_class_data_.base()),
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(),
+#endif  // PROTOBUF_CUSTOM_VTABLE
+      _impl_(internal_visibility(), ::_pbi::ConstantInitialized()) {
+}
+struct EventCheckDefaultTypeInternal {
+  constexpr EventCheckDefaultTypeInternal() : _instance(::_pbi::ConstantInitialized{}) {}
+  ~EventCheckDefaultTypeInternal() {}
+  union {
+    EventCheck _instance;
+  };
+};
+
+PROTOBUF_ATTRIBUTE_NO_DESTROY PROTOBUF_CONSTINIT
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 EventCheckDefaultTypeInternal _EventCheck_default_instance_;
+
 inline constexpr MapOfMaps::Impl_::Impl_(
     [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
     ::_pbi::ConstantInitialized) noexcept
@@ -728,6 +757,13 @@ const ::uint32_t
         PROTOBUF_FIELD_OFFSET(::profile::Users, _impl_.values_),
         0,
         0x081, // bitmap
+        PROTOBUF_FIELD_OFFSET(::profile::EventCheck, _impl_._has_bits_),
+        5, // hasbit index offset
+        PROTOBUF_FIELD_OFFSET(::profile::EventCheck, _impl_.id_),
+        PROTOBUF_FIELD_OFFSET(::profile::EventCheck, _impl_.event_),
+        0,
+        1,
+        0x081, // bitmap
         PROTOBUF_FIELD_OFFSET(::profile::User, _impl_._has_bits_),
         5, // hasbit index offset
         PROTOBUF_FIELD_OFFSET(::profile::User, _impl_.id_),
@@ -873,20 +909,21 @@ static const ::_pbi::MigrationSchema
         {20, sizeof(::profile::Row)},
         {25, sizeof(::profile::Rows)},
         {30, sizeof(::profile::Users)},
-        {35, sizeof(::profile::User)},
-        {42, sizeof(::profile::UserMap_ValuesEntry_DoNotUse)},
-        {49, sizeof(::profile::UserMap)},
-        {54, sizeof(::profile::MapOfMaps_ValuesEntry_DoNotUse)},
-        {61, sizeof(::profile::MapOfMaps)},
-        {66, sizeof(::profile::Event)},
-        {72, sizeof(::profile::Tree)},
-        {79, sizeof(::profile::LinkA)},
-        {84, sizeof(::profile::LinkB)},
-        {89, sizeof(::profile::Config)},
-        {94, sizeof(::profile::Data_GroupsEntry_DoNotUse)},
-        {101, sizeof(::profile::Data_IndexedEntry_DoNotUse)},
-        {108, sizeof(::profile::Data_TogglesEntry_DoNotUse)},
-        {115, sizeof(::profile::Data)},
+        {35, sizeof(::profile::EventCheck)},
+        {42, sizeof(::profile::User)},
+        {49, sizeof(::profile::UserMap_ValuesEntry_DoNotUse)},
+        {56, sizeof(::profile::UserMap)},
+        {61, sizeof(::profile::MapOfMaps_ValuesEntry_DoNotUse)},
+        {68, sizeof(::profile::MapOfMaps)},
+        {73, sizeof(::profile::Event)},
+        {79, sizeof(::profile::Tree)},
+        {86, sizeof(::profile::LinkA)},
+        {91, sizeof(::profile::LinkB)},
+        {96, sizeof(::profile::Config)},
+        {101, sizeof(::profile::Data_GroupsEntry_DoNotUse)},
+        {108, sizeof(::profile::Data_IndexedEntry_DoNotUse)},
+        {115, sizeof(::profile::Data_TogglesEntry_DoNotUse)},
+        {122, sizeof(::profile::Data)},
 };
 static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::profile::_OptionBool_default_instance_._instance,
@@ -896,6 +933,7 @@ static const ::_pb::Message* PROTOBUF_NONNULL const file_default_instances[] = {
     &::profile::_Row_default_instance_._instance,
     &::profile::_Rows_default_instance_._instance,
     &::profile::_Users_default_instance_._instance,
+    &::profile::_EventCheck_default_instance_._instance,
     &::profile::_User_default_instance_._instance,
     &::profile::_UserMap_ValuesEntry_DoNotUse_default_instance_._instance,
     &::profile::_UserMap_default_instance_._instance,
@@ -923,55 +961,56 @@ const char descriptor_table_protodef_profile_2eproto[] ABSL_ATTRIBUTE_SECTION_VA
     "\001(\0162\021.cordis.data.NullH\000\022\017\n\005value\030\002 \001(\010H"
     "\000:\004\340\363\030\002B\007\n\005state\"\036\n\006Fixed3\022\024\n\006values\030\001 \003"
     "(\001B\004\360\363\030\003\"\025\n\003Row\022\016\n\006values\030\001 \003(\022\"$\n\004Rows\022"
-    "\034\n\006values\030\001 \003(\0132\014.profile.Row\"&\n\005Users\022\035"
-    "\n\006values\030\001 \003(\0132\r.profile.User\"2\n\004User\022\025\n"
-    "\002id\030\001 \001(\004B\004\350\363\030\001H\000\210\001\001\022\014\n\004name\030\002 \001(\tB\005\n\003_i"
-    "d\"u\n\007UserMap\022,\n\006values\030\001 \003(\0132\034.profile.U"
-    "serMap.ValuesEntry\032<\n\013ValuesEntry\022\013\n\003key"
-    "\030\001 \001(\t\022\034\n\005value\030\002 \001(\0132\r.profile.User:\0028\001"
-    "\"|\n\tMapOfMaps\022.\n\006values\030\001 \003(\0132\036.profile."
-    "MapOfMaps.ValuesEntry\032\?\n\013ValuesEntry\022\013\n\003"
-    "key\030\001 \001(\t\022\037\n\005value\030\002 \001(\0132\020.profile.UserM"
-    "ap:\0028\001\"k\n\005Event\022 \n\007created\030\001 \001(\0132\r.profi"
-    "le.UserH\000\022\021\n\007removed\030\002 \001(\004H\000\022\037\n\005batch\030\003 "
-    "\001(\0132\016.profile.UsersH\000:\004\340\363\030\003B\006\n\004body\"6\n\004T"
-    "ree\022\r\n\005label\030\001 \001(\t\022\037\n\010children\030\002 \003(\0132\r.p"
-    "rofile.Tree\"%\n\005LinkA\022\034\n\004next\030\001 \001(\0132\016.pro"
-    "file.LinkB\"%\n\005LinkB\022\034\n\004next\030\001 \001(\0132\016.prof"
-    "ile.LinkA\"5\n\006Config\022!\n\005limit\030\001 \001(\rB\r\350\363\030\001"
-    "\370\363\030\002\200\364\030\310\001H\000\210\001\001B\010\n\006_limit\"\334\007\n\004Data\022\036\n\013int"
-    "32_value\030\001 \001(\005B\004\350\363\030\001H\000\210\001\001\022\024\n\014uint32_valu"
-    "e\030\002 \001(\r\022\023\n\013int64_value\030\003 \001(\003\022\024\n\014uint64_v"
-    "alue\030\004 \001(\004\022\025\n\rfloat32_value\030\005 \001(\002\022\025\n\rflo"
-    "at64_value\030\006 \001(\001\022\017\n\007boolean\030\007 \001(\010\022\014\n\004tex"
-    "t\030\010 \001(\t\022\016\n\006binary\030\t \001(\014\022\037\n\006status\030\n \001(\0162"
-    "\017.profile.Status\022\r\n\005flags\030\013 \003(\010\022\034\n\005users"
-    "\030\014 \003(\0132\r.profile.User\022)\n\006groups\030\r \003(\0132\031."
-    "profile.Data.GroupsEntry\022+\n\007indexed\030\016 \003("
-    "\0132\032.profile.Data.IndexedEntry\022+\n\007toggles"
-    "\030\017 \003(\0132\032.profile.Data.TogglesEntry\022\035\n\006ma"
-    "trix\030\020 \001(\0132\r.profile.Rows\022\"\n\006nested\030\021 \001("
-    "\0132\022.profile.MapOfMaps\022!\n\010position\030\022 \001(\0132"
-    "\017.profile.Fixed3\022/\n\006option\030\023 \001(\0132\031.profi"
-    "le.OptionOptionBoolB\004\350\363\030\001\022\'\n\010nullable\030\024 "
-    "\001(\0132\025.profile.NullableBool\022+\n\016optional_i"
-    "tems\030\025 \003(\0132\023.profile.OptionBool\022\036\n\006event"
-    "s\030\026 \003(\0132\016.profile.Event\022\033\n\004tree\030\027 \001(\0132\r."
-    "profile.Tree\022\035\n\005links\030\030 \001(\0132\016.profile.Li"
-    "nkA\022*\n\007dynamic\030\031 \001(\0132\031.cordis.data.Dynam"
-    "icValue\022\037\n\004unit\030\032 \001(\0132\021.cordis.data.Unit"
-    "\032=\n\013GroupsEntry\022\013\n\003key\030\001 \001(\t\022\035\n\005value\030\002 "
-    "\001(\0132\016.profile.Users:\0028\001\032.\n\014IndexedEntry\022"
-    "\013\n\003key\030\001 \001(\003\022\r\n\005value\030\002 \001(\t:\0028\001\032.\n\014Toggl"
-    "esEntry\022\013\n\003key\030\001 \001(\010\022\r\n\005value\030\002 \001(\004:\0028\001B"
-    "\016\n\014_int32_value*D\n\006Status\022\022\n\016STATUS_UNKN"
-    "OWN\020\000\022\021\n\rSTATUS_ACTIVE\020\001\022\023\n\017STATUS_DISAB"
-    "LED\020\0022\305\001\n\005Probe\022$\n\004Echo\022\r.profile.Data\032\r"
-    ".profile.Data\0220\n\006Number\022\022.cordis.data.In"
-    "t64\032\022.cordis.data.Int64\022:\n\004Fail\022\021.cordis"
-    ".data.Text\032\021.cordis.data.Unit\"\014\322\363\030\010expec"
-    "ted\032(\302\363\030$\n\017example.profile\022\0011\032\016profile.C"
-    "onfigb\006proto3"
+    "\034\n\006values\030\001 \003(\0132\014.profile.Row\",\n\005Users\022#"
+    "\n\006values\030\001 \003(\0132\r.profile.UserB\004\310\364\030\001\"7\n\nE"
+    "ventCheck\022\n\n\002id\030\001 \001(\t\022\035\n\005event\030\002 \001(\0132\016.p"
+    "rofile.Event\"2\n\004User\022\025\n\002id\030\001 \001(\004B\004\350\363\030\001H\000"
+    "\210\001\001\022\014\n\004name\030\002 \001(\tB\005\n\003_id\"u\n\007UserMap\022,\n\006v"
+    "alues\030\001 \003(\0132\034.profile.UserMap.ValuesEntr"
+    "y\032<\n\013ValuesEntry\022\013\n\003key\030\001 \001(\t\022\034\n\005value\030\002"
+    " \001(\0132\r.profile.User:\0028\001\"|\n\tMapOfMaps\022.\n\006"
+    "values\030\001 \003(\0132\036.profile.MapOfMaps.ValuesE"
+    "ntry\032\?\n\013ValuesEntry\022\013\n\003key\030\001 \001(\t\022\037\n\005valu"
+    "e\030\002 \001(\0132\020.profile.UserMap:\0028\001\"k\n\005Event\022 "
+    "\n\007created\030\001 \001(\0132\r.profile.UserH\000\022\021\n\007remo"
+    "ved\030\002 \001(\004H\000\022\037\n\005batch\030\003 \001(\0132\016.profile.Use"
+    "rsH\000:\004\340\363\030\003B\006\n\004body\"6\n\004Tree\022\r\n\005label\030\001 \001("
+    "\t\022\037\n\010children\030\002 \003(\0132\r.profile.Tree\"%\n\005Li"
+    "nkA\022\034\n\004next\030\001 \001(\0132\016.profile.LinkB\"%\n\005Lin"
+    "kB\022\034\n\004next\030\001 \001(\0132\016.profile.LinkA\"5\n\006Conf"
+    "ig\022!\n\005limit\030\001 \001(\rB\r\350\363\030\001\370\363\030\002\200\364\030\310\001H\000\210\001\001B\010\n"
+    "\006_limit\"\334\007\n\004Data\022\036\n\013int32_value\030\001 \001(\005B\004\350"
+    "\363\030\001H\000\210\001\001\022\024\n\014uint32_value\030\002 \001(\r\022\023\n\013int64_"
+    "value\030\003 \001(\003\022\024\n\014uint64_value\030\004 \001(\004\022\025\n\rflo"
+    "at32_value\030\005 \001(\002\022\025\n\rfloat64_value\030\006 \001(\001\022"
+    "\017\n\007boolean\030\007 \001(\010\022\014\n\004text\030\010 \001(\t\022\016\n\006binary"
+    "\030\t \001(\014\022\037\n\006status\030\n \001(\0162\017.profile.Status\022"
+    "\r\n\005flags\030\013 \003(\010\022\034\n\005users\030\014 \003(\0132\r.profile."
+    "User\022)\n\006groups\030\r \003(\0132\031.profile.Data.Grou"
+    "psEntry\022+\n\007indexed\030\016 \003(\0132\032.profile.Data."
+    "IndexedEntry\022+\n\007toggles\030\017 \003(\0132\032.profile."
+    "Data.TogglesEntry\022\035\n\006matrix\030\020 \001(\0132\r.prof"
+    "ile.Rows\022\"\n\006nested\030\021 \001(\0132\022.profile.MapOf"
+    "Maps\022!\n\010position\030\022 \001(\0132\017.profile.Fixed3\022"
+    "/\n\006option\030\023 \001(\0132\031.profile.OptionOptionBo"
+    "olB\004\350\363\030\001\022\'\n\010nullable\030\024 \001(\0132\025.profile.Nul"
+    "lableBool\022+\n\016optional_items\030\025 \003(\0132\023.prof"
+    "ile.OptionBool\022\036\n\006events\030\026 \003(\0132\016.profile"
+    ".Event\022\033\n\004tree\030\027 \001(\0132\r.profile.Tree\022\035\n\005l"
+    "inks\030\030 \001(\0132\016.profile.LinkA\022*\n\007dynamic\030\031 "
+    "\001(\0132\031.cordis.data.DynamicValue\022\037\n\004unit\030\032"
+    " \001(\0132\021.cordis.data.Unit\032=\n\013GroupsEntry\022\013"
+    "\n\003key\030\001 \001(\t\022\035\n\005value\030\002 \001(\0132\016.profile.Use"
+    "rs:\0028\001\032.\n\014IndexedEntry\022\013\n\003key\030\001 \001(\003\022\r\n\005v"
+    "alue\030\002 \001(\t:\0028\001\032.\n\014TogglesEntry\022\013\n\003key\030\001 "
+    "\001(\010\022\r\n\005value\030\002 \001(\004:\0028\001B\016\n\014_int32_value*D"
+    "\n\006Status\022\022\n\016STATUS_UNKNOWN\020\000\022\021\n\rSTATUS_A"
+    "CTIVE\020\001\022\023\n\017STATUS_DISABLED\020\0022\305\001\n\005Probe\022$"
+    "\n\004Echo\022\r.profile.Data\032\r.profile.Data\0220\n\006"
+    "Number\022\022.cordis.data.Int64\032\022.cordis.data"
+    ".Int64\022:\n\004Fail\022\021.cordis.data.Text\032\021.cord"
+    "is.data.Unit\"\014\322\363\030\010expected\032(\302\363\030$\n\017exampl"
+    "e.profile\022\0011\032\016profile.Configb\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_profile_2eproto_deps[2] = {
@@ -982,13 +1021,13 @@ static ::absl::once_flag descriptor_table_profile_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_profile_2eproto = {
     false,
     false,
-    2333,
+    2396,
     descriptor_table_protodef_profile_2eproto,
     "profile.proto",
     &descriptor_table_profile_2eproto_once,
     descriptor_table_profile_2eproto_deps,
     2,
-    21,
+    22,
     schemas,
     file_default_instances,
     TableStruct_profile_2eproto::offsets,
@@ -3009,14 +3048,14 @@ Users::_table_ = {
     ::_pbi::TcParser::GetTable<::profile::Users>(),  // to_prefetch
     #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
   }, {{
-    // repeated .profile.User values = 1;
+    // repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
     {::_pbi::TcParser::FastMtR1,
      {10, 0, 0,
       PROTOBUF_FIELD_OFFSET(Users, _impl_.values_)}},
   }}, {{
     65535, 65535
   }}, {{
-    // repeated .profile.User values = 1;
+    // repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
     {PROTOBUF_FIELD_OFFSET(Users, _impl_.values_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcRepeated | ::_fl::kMessage | ::_fl::kTvTable)},
   }},
   {{
@@ -3059,7 +3098,7 @@ PROTOBUF_NOINLINE void Users::Clear() {
   (void)cached_has_bits;
 
   cached_has_bits = this_._impl_._has_bits_[0];
-  // repeated .profile.User values = 1;
+  // repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
   if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
     for (unsigned i = 0, n = static_cast<unsigned>(
                              this_._internal_values_size());
@@ -3097,7 +3136,7 @@ PROTOBUF_NOINLINE void Users::Clear() {
 
   ::_pbi::Prefetch5LinesFrom7Lines(&this_);
    {
-    // repeated .profile.User values = 1;
+    // repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
     cached_has_bits = this_._impl_._has_bits_[0];
     if (CheckHasBitForRepeated(cached_has_bits, 0x00000001U)) {
       total_size += 1UL * this_._internal_values_size();
@@ -3151,6 +3190,325 @@ void Users::InternalSwap(Users* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
 }
 
 ::google::protobuf::Metadata Users::GetMetadata() const {
+  return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
+}
+// ===================================================================
+
+class EventCheck::_Internal {
+ public:
+  using HasBits =
+      decltype(::std::declval<EventCheck>()._impl_._has_bits_);
+  static constexpr ::int32_t kHasBitsOffset =
+      8 * PROTOBUF_FIELD_OFFSET(EventCheck, _impl_._has_bits_);
+};
+
+EventCheck::EventCheck(::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, EventCheck_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  SharedCtor(arena);
+  // @@protoc_insertion_point(arena_constructor:profile.EventCheck)
+}
+PROTOBUF_NDEBUG_INLINE EventCheck::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+    [[maybe_unused]] const ::profile::EventCheck& from_msg)
+      : _has_bits_{from._has_bits_},
+        _cached_size_{0},
+        id_(arena, from.id_) {}
+
+EventCheck::EventCheck(
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena,
+    const EventCheck& from)
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+    : ::google::protobuf::Message(arena, EventCheck_class_data_.base()) {
+#else   // PROTOBUF_CUSTOM_VTABLE
+    : ::google::protobuf::Message(arena) {
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  EventCheck* const _this = this;
+  (void)_this;
+  _internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+  new (&_impl_) Impl_(internal_visibility(), arena, from._impl_, from);
+  ::uint32_t cached_has_bits = _impl_._has_bits_[0];
+  _impl_.event_ = (CheckHasBit(cached_has_bits, 0x00000002U))
+                ? ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.event_)
+                : nullptr;
+
+  // @@protoc_insertion_point(copy_constructor:profile.EventCheck)
+}
+PROTOBUF_NDEBUG_INLINE EventCheck::Impl_::Impl_(
+    [[maybe_unused]] ::google::protobuf::internal::InternalVisibility visibility,
+    [[maybe_unused]] ::google::protobuf::Arena* PROTOBUF_NULLABLE arena)
+      : _cached_size_{0},
+        id_(arena) {}
+
+inline void EventCheck::SharedCtor(::_pb::Arena* PROTOBUF_NULLABLE arena) {
+  new (&_impl_) Impl_(internal_visibility(), arena);
+  _impl_.event_ = {};
+}
+EventCheck::~EventCheck() {
+  // @@protoc_insertion_point(destructor:profile.EventCheck)
+  SharedDtor(*this);
+}
+inline void EventCheck::SharedDtor(MessageLite& self) {
+  EventCheck& this_ = static_cast<EventCheck&>(self);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  this_._internal_metadata_.Delete<::google::protobuf::UnknownFieldSet>();
+  ABSL_DCHECK(this_.GetArena() == nullptr);
+  this_._impl_.id_.Destroy();
+  delete this_._impl_.event_;
+  this_._impl_.~Impl_();
+}
+
+inline void* PROTOBUF_NONNULL EventCheck::PlacementNew_(
+    const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+    ::google::protobuf::Arena* PROTOBUF_NULLABLE arena) {
+  return ::new (mem) EventCheck(arena);
+}
+constexpr auto EventCheck::InternalNewImpl_() {
+  return ::google::protobuf::internal::MessageCreator::CopyInit(sizeof(EventCheck),
+                                            alignof(EventCheck));
+}
+constexpr auto EventCheck::InternalGenerateClassData_() {
+  return ::google::protobuf::internal::ClassDataFull{
+      ::google::protobuf::internal::ClassData{
+          &_EventCheck_default_instance_._instance,
+          &_table_.header,
+          nullptr,  // IsInitialized
+          &EventCheck::MergeImpl,
+          ::google::protobuf::Message::GetNewImpl<EventCheck>(),
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+          &EventCheck::SharedDtor,
+          ::google::protobuf::Message::GetClearImpl<EventCheck>(), &EventCheck::ByteSizeLong,
+              &EventCheck::_InternalSerialize,
+#endif  // PROTOBUF_CUSTOM_VTABLE
+          PROTOBUF_FIELD_OFFSET(EventCheck, _impl_._cached_size_),
+          false,
+      },
+      &EventCheck::kDescriptorMethods,
+      &descriptor_table_profile_2eproto,
+      nullptr,  // tracker
+  };
+}
+
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1 const
+    ::google::protobuf::internal::ClassDataFull EventCheck_class_data_ =
+        EventCheck::InternalGenerateClassData_();
+
+PROTOBUF_ATTRIBUTE_WEAK const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL
+EventCheck::GetClassData() const {
+  ::google::protobuf::internal::PrefetchToLocalCache(&EventCheck_class_data_);
+  ::google::protobuf::internal::PrefetchToLocalCache(EventCheck_class_data_.tc_table);
+  return EventCheck_class_data_.base();
+}
+PROTOBUF_CONSTINIT PROTOBUF_ATTRIBUTE_INIT_PRIORITY1
+const ::_pbi::TcParseTable<1, 2, 1, 29, 2>
+EventCheck::_table_ = {
+  {
+    PROTOBUF_FIELD_OFFSET(EventCheck, _impl_._has_bits_),
+    0, // no _extensions_
+    2, 8,  // max_field_number, fast_idx_mask
+    offsetof(decltype(_table_), field_lookup_table),
+    4294967292,  // skipmap
+    offsetof(decltype(_table_), field_entries),
+    2,  // num_field_entries
+    1,  // num_aux_entries
+    offsetof(decltype(_table_), aux_entries),
+    EventCheck_class_data_.base(),
+    nullptr,  // post_loop_handler
+    ::_pbi::TcParser::GenericFallback,  // fallback
+    #ifdef PROTOBUF_PREFETCH_PARSE_TABLE
+    ::_pbi::TcParser::GetTable<::profile::EventCheck>(),  // to_prefetch
+    #endif  // PROTOBUF_PREFETCH_PARSE_TABLE
+  }, {{
+    // .profile.Event event = 2;
+    {::_pbi::TcParser::FastMtS1,
+     {18, 1, 0,
+      PROTOBUF_FIELD_OFFSET(EventCheck, _impl_.event_)}},
+    // string id = 1;
+    {::_pbi::TcParser::FastUS1,
+     {10, 0, 0,
+      PROTOBUF_FIELD_OFFSET(EventCheck, _impl_.id_)}},
+  }}, {{
+    65535, 65535
+  }}, {{
+    // string id = 1;
+    {PROTOBUF_FIELD_OFFSET(EventCheck, _impl_.id_), _Internal::kHasBitsOffset + 0, 0, (0 | ::_fl::kFcOptional | ::_fl::kUtf8String | ::_fl::kRepAString)},
+    // .profile.Event event = 2;
+    {PROTOBUF_FIELD_OFFSET(EventCheck, _impl_.event_), _Internal::kHasBitsOffset + 1, 0, (0 | ::_fl::kFcOptional | ::_fl::kMessage | ::_fl::kTvTable)},
+  }},
+  {{
+      {::_pbi::TcParser::GetTable<::profile::Event>()},
+  }},
+  {{
+    "\22\2\0\0\0\0\0\0"
+    "profile.EventCheck"
+    "id"
+  }},
+};
+PROTOBUF_NOINLINE void EventCheck::Clear() {
+// @@protoc_insertion_point(message_clear_start:profile.EventCheck)
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void) cached_has_bits;
+
+  cached_has_bits = _impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      _impl_.id_.ClearNonDefaultToEmpty();
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(_impl_.event_ != nullptr);
+      _impl_.event_->Clear();
+    }
+  }
+  _impl_._has_bits_.Clear();
+  _internal_metadata_.Clear<::google::protobuf::UnknownFieldSet>();
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::uint8_t* PROTOBUF_NONNULL EventCheck::_InternalSerialize(
+    const ::google::protobuf::MessageLite& base, ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) {
+  const EventCheck& this_ = static_cast<const EventCheck&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::uint8_t* PROTOBUF_NONNULL EventCheck::_InternalSerialize(
+    ::uint8_t* PROTOBUF_NONNULL target,
+    ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+  const EventCheck& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    this_.CheckHasBitConsistency();
+  }
+  // @@protoc_insertion_point(serialize_to_array_start:profile.EventCheck)
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = this_._impl_._has_bits_[0];
+  // string id = 1;
+  if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+    if (!this_._internal_id().empty()) {
+      const ::std::string& _s = this_._internal_id();
+      ::google::protobuf::internal::WireFormatLite::VerifyUtf8String(
+          _s.data(), static_cast<int>(_s.length()), ::google::protobuf::internal::WireFormatLite::SERIALIZE, "profile.EventCheck.id");
+      target = stream->WriteStringMaybeAliased(1, _s, target);
+    }
+  }
+
+  // .profile.Event event = 2;
+  if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+    target = ::google::protobuf::internal::WireFormatLite::InternalWriteMessage(
+        2, *this_._impl_.event_, this_._impl_.event_->GetCachedSize(), target,
+        stream);
+  }
+
+  if (ABSL_PREDICT_FALSE(this_._internal_metadata_.have_unknown_fields())) {
+    target =
+        ::_pbi::WireFormat::InternalSerializeUnknownFieldsToArray(
+            this_._internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance), target, stream);
+  }
+  // @@protoc_insertion_point(serialize_to_array_end:profile.EventCheck)
+  return target;
+}
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+::size_t EventCheck::ByteSizeLong(const MessageLite& base) {
+  const EventCheck& this_ = static_cast<const EventCheck&>(base);
+#else   // PROTOBUF_CUSTOM_VTABLE
+::size_t EventCheck::ByteSizeLong() const {
+  const EventCheck& this_ = *this;
+#endif  // PROTOBUF_CUSTOM_VTABLE
+  // @@protoc_insertion_point(message_byte_size_start:profile.EventCheck)
+  ::size_t total_size = 0;
+
+  ::uint32_t cached_has_bits = 0;
+  // Prevent compiler warnings about cached_has_bits being unused
+  (void)cached_has_bits;
+
+  ::_pbi::Prefetch5LinesFrom7Lines(&this_);
+  cached_has_bits = this_._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    // string id = 1;
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!this_._internal_id().empty()) {
+        total_size += 1 + ::google::protobuf::internal::WireFormatLite::StringSize(
+                                        this_._internal_id());
+      }
+    }
+    // .profile.Event event = 2;
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      total_size += 1 +
+                    ::google::protobuf::internal::WireFormatLite::MessageSize(*this_._impl_.event_);
+    }
+  }
+  return this_.MaybeComputeUnknownFieldsSize(total_size,
+                                             &this_._impl_._cached_size_);
+}
+
+void EventCheck::MergeImpl(::google::protobuf::MessageLite& to_msg,
+                            const ::google::protobuf::MessageLite& from_msg) {
+   auto* const _this =
+      static_cast<EventCheck*>(&to_msg);
+  auto& from = static_cast<const EventCheck&>(from_msg);
+  if constexpr (::_pbi::DebugHardenCheckHasBitConsistency()) {
+    from.CheckHasBitConsistency();
+  }
+  ::google::protobuf::Arena* arena = _this->GetArena();
+  // @@protoc_insertion_point(class_specific_merge_from_start:profile.EventCheck)
+  ABSL_DCHECK_NE(&from, _this);
+  ::uint32_t cached_has_bits = 0;
+  (void)cached_has_bits;
+
+  cached_has_bits = from._impl_._has_bits_[0];
+  if (BatchCheckHasBit(cached_has_bits, 0x00000003U)) {
+    if (CheckHasBit(cached_has_bits, 0x00000001U)) {
+      if (!from._internal_id().empty()) {
+        _this->_internal_set_id(from._internal_id());
+      } else {
+        if (_this->_impl_.id_.IsDefault()) {
+          _this->_internal_set_id("");
+        }
+      }
+    }
+    if (CheckHasBit(cached_has_bits, 0x00000002U)) {
+      ABSL_DCHECK(from._impl_.event_ != nullptr);
+      if (_this->_impl_.event_ == nullptr) {
+        _this->_impl_.event_ = ::google::protobuf::Message::CopyConstruct(arena, *from._impl_.event_);
+      } else {
+        _this->_impl_.event_->MergeFrom(*from._impl_.event_);
+      }
+    }
+  }
+  _this->_impl_._has_bits_[0] |= cached_has_bits;
+  _this->_internal_metadata_.MergeFrom<::google::protobuf::UnknownFieldSet>(
+      from._internal_metadata_);
+}
+
+void EventCheck::CopyFrom(const EventCheck& from) {
+  // @@protoc_insertion_point(class_specific_copy_from_start:profile.EventCheck)
+  if (&from == this) return;
+  Clear();
+  MergeFrom(from);
+}
+
+
+void EventCheck::InternalSwap(EventCheck* PROTOBUF_RESTRICT PROTOBUF_NONNULL other) {
+  using ::std::swap;
+  auto* arena = GetArena();
+  ABSL_DCHECK_EQ(arena, other->GetArena());
+  _internal_metadata_.InternalSwap(&other->_internal_metadata_);
+  swap(_impl_._has_bits_[0], other->_impl_._has_bits_[0]);
+  ::_pbi::ArenaStringPtr::InternalSwap(&_impl_.id_, &other->_impl_.id_, arena);
+  swap(_impl_.event_, other->_impl_.event_);
+}
+
+::google::protobuf::Metadata EventCheck::GetMetadata() const {
   return ::google::protobuf::Message::GetMetadataImpl(GetClassData()->full());
 }
 // ===================================================================

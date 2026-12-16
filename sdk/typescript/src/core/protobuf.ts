@@ -1,5 +1,6 @@
 import { decodeBase64, encodeBase64 } from './encoding.ts';
 import { auditBinary } from './protobuf-wire.ts';
+import { encodeSnapshot, readSnapshot, registerReader } from './snapshots.ts';
 import type { Validation } from './validation.ts';
 /** Standard protobuf messages plus bounded Cordis business validation. */
 import { fromBinary, fromJson, toJson, toBinary, createFileRegistry, getOption, hasOption, ScalarType, type DescMessage, type DescFile, type DescExtension, type AnyDesc, type Message, type MessageShape, type DescField, type DescOneof } from '@bufbuild/protobuf';
@@ -258,10 +259,15 @@ export function parseBinary(contract: MessageContract, bytes: Uint8Array, policy
     validateMessage(schema, message, policy, true);
     return message;
 }
+/** Opt a generated server into read-only input ownership for one descriptor.
+ * Handlers that edit their arguments should leave the default ownership intact. */
+export function reuseReadonlyInputs(owner: object, schema: DescMessage): () => void {
+    return registerReader(owner, schema, field => annotation(field, field.parent.file, 'shared_list') === true);
+}
 export interface MessageCodec<T> {
     message: string;
     encode(value: T, policy?: Validation): Uint8Array;
-    decode(value: Uint8Array, policy?: Validation): T;
+    decode(value: Uint8Array, policy?: Validation, receiver?: object): T;
     fromJson(value: Value): T;
     toJson(value: T): Value;
 }
@@ -272,13 +278,13 @@ export function protobuf<Desc extends DescMessage>(schema: Desc): MessageCodec<M
     const codec: MessageCodec<MessageShape<Desc>> = { message: schema.typeName,
         encode(value, policy = 'contract') {
             validateMessage(schema, value, policy);
-            const bytes = toBinary(schema, value);
-            return bytes;
+            return (policy === 'contract' ? encodeSnapshot(schema, value) : undefined) ?? toBinary(schema, value);
         },
-        decode(bytes, policy = 'contract') {
+        decode(bytes, policy = 'contract', receiver) {
             if (!(bytes instanceof Uint8Array)) throw new Error('invalid protobuf body');
             if (policy === 'audit') auditBinary(schema, bytes);
-            const value = fromBinary(schema, bytes, { recursionLimit: 100 });
+            const snapshot = receiver && policy === 'contract' ? readSnapshot(receiver, schema, bytes) : undefined;
+            const value = snapshot as MessageShape<Desc> | undefined ?? fromBinary(schema, bytes, { recursionLimit: 100 });
             validateMessage(schema, value, policy, true);
             return value;
         },

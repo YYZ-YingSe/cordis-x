@@ -295,6 +295,14 @@ pub fn check_schema(pool: &DescriptorPool) -> Result<(), String> {
         }
         for field in m.fields() {
             let opts = field.options();
+            if flag(&opts, "cordis.schema.shared_list")
+                && !(field.is_list() && matches!(field.kind(), Kind::Message(_)))
+            {
+                return Err(format!(
+                    "{}: shared_list requires repeated messages",
+                    field.full_name()
+                ));
+            }
             if flag(&opts, "cordis.schema.required")
                 && (!field.supports_presence()
                     || field.containing_oneof().is_some_and(|o| {

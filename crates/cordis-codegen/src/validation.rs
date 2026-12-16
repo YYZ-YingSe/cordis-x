@@ -157,7 +157,7 @@ fn visit(
                     ));
                 }
                 let mut fields = Vec::new();
-                for field in &s.fields {
+                for field in &mut s.fields {
                     let member = field.ident.as_ref().unwrap();
                     let attrs = metadata(&field.attrs)?;
                     let mut constraints = quote! {};
@@ -173,6 +173,12 @@ fn visit(
                                         "prost field absent in descriptor",
                                     )
                                 })?;
+                            if flag(&f.options(), "cordis.schema.shared_list") {
+                                // Keep prost's tag, merge, encoding and generated Walk. Only
+                                // change how the backing vector is owned between clones.
+                                let ty = &field.ty;
+                                field.ty = syn::parse_quote!(cordis_sdk_core::typed::Shared<#ty>);
+                            }
                             let check = checks(&f);
                             let path = f.full_name();
                             if flag(&f.options(), "cordis.schema.required") {

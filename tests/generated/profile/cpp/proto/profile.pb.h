@@ -87,6 +87,10 @@ class Event;
 struct EventDefaultTypeInternal;
 extern EventDefaultTypeInternal _Event_default_instance_;
 extern const ::google::protobuf::internal::ClassDataFull Event_class_data_;
+class EventCheck;
+struct EventCheckDefaultTypeInternal;
+extern EventCheckDefaultTypeInternal _EventCheck_default_instance_;
+extern const ::google::protobuf::internal::ClassDataFull EventCheck_class_data_;
 class Fixed3;
 struct Fixed3DefaultTypeInternal;
 extern Fixed3DefaultTypeInternal _Fixed3_default_instance_;
@@ -260,7 +264,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED User final : public ::google::proto
     return *reinterpret_cast<const User*>(
         &_User_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 7;
+  static constexpr int kIndexInFileMessages = 8;
   friend void swap(User& a, User& b) { a.Swap(&b); }
   inline void Swap(User* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -475,7 +479,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Tree final : public ::google::proto
     return *reinterpret_cast<const Tree*>(
         &_Tree_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 13;
+  static constexpr int kIndexInFileMessages = 14;
   friend void swap(Tree& a, Tree& b) { a.Swap(&b); }
   inline void Swap(Tree* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1358,7 +1362,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED LinkA final : public ::google::prot
     return *reinterpret_cast<const LinkA*>(
         &_LinkA_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 14;
+  static constexpr int kIndexInFileMessages = 15;
   friend void swap(LinkA& a, LinkA& b) { a.Swap(&b); }
   inline void Swap(LinkA* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -1560,7 +1564,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED LinkB final : public ::google::prot
     return *reinterpret_cast<const LinkB*>(
         &_LinkB_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 15;
+  static constexpr int kIndexInFileMessages = 16;
   friend void swap(LinkB& a, LinkB& b) { a.Swap(&b); }
   inline void Swap(LinkB* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2045,7 +2049,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Config final : public ::google::pro
     return *reinterpret_cast<const Config*>(
         &_Config_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 16;
+  static constexpr int kIndexInFileMessages = 17;
   friend void swap(Config& a, Config& b) { a.Swap(&b); }
   inline void Swap(Config* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -2335,7 +2339,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Users final : public ::google::prot
   enum : int {
     kValuesFieldNumber = 1,
   };
-  // repeated .profile.User values = 1;
+  // repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
   [[nodiscard]] int values_size()
       const;
   private:
@@ -2929,7 +2933,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED UserMap final : public ::google::pr
     return *reinterpret_cast<const UserMap*>(
         &_UserMap_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 9;
+  static constexpr int kIndexInFileMessages = 10;
   friend void swap(UserMap& a, UserMap& b) { a.Swap(&b); }
   inline void Swap(UserMap* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3137,7 +3141,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Event final : public ::google::prot
     kBatch = 3,
     BODY_NOT_SET = 0,
   };
-  static constexpr int kIndexInFileMessages = 12;
+  static constexpr int kIndexInFileMessages = 13;
   friend void swap(Event& a, Event& b) { a.Swap(&b); }
   inline void Swap(Event* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3412,6 +3416,225 @@ class PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MapOfMaps_ValuesEntry_DoNotUse final
 extern const ::google::protobuf::internal::ClassDataFull MapOfMaps_ValuesEntry_DoNotUse_class_data_;
 // -------------------------------------------------------------------
 
+class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED EventCheck final : public ::google::protobuf::Message
+/* @@protoc_insertion_point(class_definition:profile.EventCheck) */ {
+ public:
+  inline EventCheck() : EventCheck(nullptr) {}
+  ~EventCheck() PROTOBUF_FINAL;
+
+#if defined(PROTOBUF_CUSTOM_VTABLE)
+  void operator delete(EventCheck* PROTOBUF_NONNULL msg, ::std::destroying_delete_t) {
+    SharedDtor(*msg);
+    ::google::protobuf::internal::SizedDelete(msg, sizeof(EventCheck));
+  }
+#endif
+
+  template <typename = void>
+  explicit constexpr EventCheck(::google::protobuf::internal::ConstantInitialized);
+
+  inline EventCheck(const EventCheck& from) : EventCheck(nullptr, from) {}
+  inline EventCheck(EventCheck&& from) noexcept
+      : EventCheck(nullptr, ::std::move(from)) {}
+  inline EventCheck& operator=(const EventCheck& from) {
+    CopyFrom(from);
+    return *this;
+  }
+  inline EventCheck& operator=(EventCheck&& from) noexcept {
+    if (this == &from) return *this;
+    if (::google::protobuf::internal::CanMoveWithInternalSwap(GetArena(), from.GetArena())) {
+      InternalSwap(&from);
+    } else {
+      CopyFrom(from);
+    }
+    return *this;
+  }
+
+  [[nodiscard]] inline const ::google::protobuf::UnknownFieldSet& unknown_fields() const
+      ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.unknown_fields<::google::protobuf::UnknownFieldSet>(::google::protobuf::UnknownFieldSet::default_instance);
+  }
+  [[nodiscard]] inline ::google::protobuf::UnknownFieldSet* PROTOBUF_NONNULL
+  mutable_unknown_fields() ABSL_ATTRIBUTE_LIFETIME_BOUND {
+    return _internal_metadata_.mutable_unknown_fields<::google::protobuf::UnknownFieldSet>();
+  }
+
+  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL descriptor() {
+    return GetDescriptor();
+  }
+  [[nodiscard]] static const ::google::protobuf::Descriptor* PROTOBUF_NONNULL
+  GetDescriptor() {
+    return default_instance().GetMetadata().descriptor;
+  }
+  [[nodiscard]] static const ::google::protobuf::Reflection* PROTOBUF_NONNULL GetReflection() {
+    return default_instance().GetMetadata().reflection;
+  }
+  [[nodiscard]] static const EventCheck& default_instance() {
+    return *reinterpret_cast<const EventCheck*>(
+        &_EventCheck_default_instance_);
+  }
+  static constexpr int kIndexInFileMessages = 7;
+  friend void swap(EventCheck& a, EventCheck& b) { a.Swap(&b); }
+  inline void Swap(EventCheck* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    if (::google::protobuf::internal::CanUseInternalSwap(GetArena(), other->GetArena())) {
+      InternalSwap(other);
+    } else {
+      ::google::protobuf::internal::GenericSwap(this, other);
+    }
+  }
+  void UnsafeArenaSwap(EventCheck* PROTOBUF_NONNULL other) {
+    if (other == this) return;
+    ABSL_DCHECK(GetArena() == other->GetArena());
+    InternalSwap(other);
+  }
+
+  // implements Message ----------------------------------------------
+
+  [[nodiscard]] EventCheck* PROTOBUF_NONNULL
+  New(::google::protobuf::Arena* PROTOBUF_NULLABLE arena = nullptr) const {
+    return ::google::protobuf::Message::DefaultConstruct<EventCheck>(arena);
+  }
+  using ::google::protobuf::Message::CopyFrom;
+  void CopyFrom(const EventCheck& from);
+  using ::google::protobuf::Message::MergeFrom;
+  void MergeFrom(const EventCheck& from) { EventCheck::MergeImpl(*this, from); }
+
+  private:
+  static void MergeImpl(::google::protobuf::MessageLite& to_msg,
+                        const ::google::protobuf::MessageLite& from_msg);
+
+  public:
+  [[nodiscard]] bool IsInitialized() const {
+    return true;
+  }
+  ABSL_ATTRIBUTE_REINITIALIZES void Clear() PROTOBUF_FINAL;
+  #if defined(PROTOBUF_CUSTOM_VTABLE)
+  private:
+  [[nodiscard]] static ::size_t ByteSizeLong(const ::google::protobuf::MessageLite& msg);
+  [[nodiscard]] static ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      const ::google::protobuf::MessageLite& msg, ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream);
+
+  public:
+  [[nodiscard]] ::size_t ByteSizeLong() const { return ByteSizeLong(*this); }
+  [[nodiscard]] ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const {
+    return _InternalSerialize(*this, target, stream);
+  }
+  #else   // PROTOBUF_CUSTOM_VTABLE
+  [[nodiscard]] ::size_t ByteSizeLong() const final;
+  [[nodiscard]] ::uint8_t* PROTOBUF_NONNULL _InternalSerialize(
+      ::uint8_t* PROTOBUF_NONNULL target,
+      ::google::protobuf::io::EpsCopyOutputStream* PROTOBUF_NONNULL stream) const final;
+  #endif  // PROTOBUF_CUSTOM_VTABLE
+  [[nodiscard]] int GetCachedSize() const {
+    return _impl_._cached_size_.Get();
+  }
+
+  private:
+  void SharedCtor(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static void SharedDtor(MessageLite& self);
+  void InternalSwap(EventCheck* PROTOBUF_NONNULL other);
+ private:
+  template <typename T>
+  friend ::absl::string_view(::google::protobuf::internal::GetAnyMessageName)();
+  static ::absl::string_view FullMessageName() { return "profile.EventCheck"; }
+
+  explicit EventCheck(::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  EventCheck(::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const EventCheck& from);
+  EventCheck(
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, EventCheck&& from) noexcept
+      : EventCheck(arena) {
+    *this = ::std::move(from);
+  }
+  const ::google::protobuf::internal::ClassData* PROTOBUF_NONNULL GetClassData() const PROTOBUF_FINAL;
+  static void* PROTOBUF_NONNULL PlacementNew_(
+      const void* PROTOBUF_NONNULL, void* PROTOBUF_NONNULL mem,
+      ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+  static constexpr auto InternalNewImpl_();
+
+ public:
+  static constexpr auto InternalGenerateClassData_();
+
+  [[nodiscard]] ::google::protobuf::Metadata GetMetadata() const;
+  // nested types ----------------------------------------------------
+
+  // accessors -------------------------------------------------------
+  enum : int {
+    kIdFieldNumber = 1,
+    kEventFieldNumber = 2,
+  };
+  // string id = 1;
+  void clear_id() ;
+  [[nodiscard]] const ::std::string& id() const;
+  template <typename Arg_ = const ::std::string&, typename... Args_>
+  void set_id(Arg_&& arg, Args_... args);
+  ::std::string* PROTOBUF_NONNULL mutable_id();
+  [[nodiscard]] ::std::string* PROTOBUF_NULLABLE release_id();
+  void set_allocated_id(::std::string* PROTOBUF_NULLABLE value);
+
+  private:
+  const ::std::string& _internal_id() const;
+  PROTOBUF_ALWAYS_INLINE void _internal_set_id(const ::std::string& value);
+  ::std::string* PROTOBUF_NONNULL _internal_mutable_id();
+
+  public:
+  // .profile.Event event = 2;
+  [[nodiscard]] bool has_event()
+      const;
+  void clear_event() ;
+  [[nodiscard]] const ::profile::Event& event() const;
+  [[nodiscard]] ::profile::Event* PROTOBUF_NULLABLE release_event();
+  ::profile::Event* PROTOBUF_NONNULL mutable_event();
+  void set_allocated_event(::profile::Event* PROTOBUF_NULLABLE value);
+  void unsafe_arena_set_allocated_event(::profile::Event* PROTOBUF_NULLABLE value);
+  ::profile::Event* PROTOBUF_NULLABLE unsafe_arena_release_event();
+
+  private:
+  const ::profile::Event& _internal_event() const;
+  ::profile::Event* PROTOBUF_NONNULL _internal_mutable_event();
+
+  public:
+  // @@protoc_insertion_point(class_scope:profile.EventCheck)
+ private:
+  class _Internal;
+  friend class ::google::protobuf::internal::TcParser;
+  static const ::google::protobuf::internal::TcParseTable<1, 2,
+                                   1, 29,
+                                   2>
+      _table_;
+
+  friend class ::google::protobuf::MessageLite;
+  friend class ::google::protobuf::Arena;
+  friend ::google::protobuf::internal::PrivateAccess;
+  template <typename T>
+  friend class ::google::protobuf::Arena::InternalHelper;
+  using InternalArenaConstructable_ = void;
+  using DestructorSkippable_ = void;
+  struct Impl_ {
+    inline explicit constexpr Impl_(::google::protobuf::internal::InternalVisibility visibility,
+                                    ::google::protobuf::internal::ConstantInitialized) noexcept;
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena);
+    inline explicit Impl_(
+        ::google::protobuf::internal::InternalVisibility visibility,
+        ::google::protobuf::Arena* PROTOBUF_NULLABLE arena, const Impl_& from,
+        const EventCheck& from_msg);
+    ::google::protobuf::internal::HasBits<1> _has_bits_;
+    ::google::protobuf::internal::CachedSize _cached_size_;
+    ::google::protobuf::internal::ArenaStringPtr id_;
+    ::profile::Event* PROTOBUF_NULLABLE event_;
+    PROTOBUF_TSAN_DECLARE_MEMBER
+  };
+  union { Impl_ _impl_; };
+  friend struct ::TableStruct_profile_2eproto;
+};
+
+extern const ::google::protobuf::internal::ClassDataFull EventCheck_class_data_;
+// -------------------------------------------------------------------
+
 class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MapOfMaps final : public ::google::protobuf::Message
 /* @@protoc_insertion_point(class_definition:profile.MapOfMaps) */ {
  public:
@@ -3468,7 +3691,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED MapOfMaps final : public ::google::
     return *reinterpret_cast<const MapOfMaps*>(
         &_MapOfMaps_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 11;
+  static constexpr int kIndexInFileMessages = 12;
   friend void swap(MapOfMaps& a, MapOfMaps& b) { a.Swap(&b); }
   inline void Swap(MapOfMaps* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -3670,7 +3893,7 @@ class  PROTOBUF_FUTURE_ADD_EARLY_WARN_UNUSED Data final : public ::google::proto
     return *reinterpret_cast<const Data*>(
         &_Data_default_instance_);
   }
-  static constexpr int kIndexInFileMessages = 20;
+  static constexpr int kIndexInFileMessages = 21;
   friend void swap(Data& a, Data& b) { a.Swap(&b); }
   inline void Swap(Data* PROTOBUF_NONNULL other) {
     if (other == this) return;
@@ -4704,7 +4927,7 @@ Rows::_internal_mutable_values() {
 
 // Users
 
-// repeated .profile.User values = 1;
+// repeated .profile.User values = 1 [(.cordis.schema.shared_list) = true];
 inline int Users::_internal_values_size() const {
   return _internal_values().size();
 }
@@ -4758,6 +4981,174 @@ inline ::google::protobuf::RepeatedPtrField<::profile::User>* PROTOBUF_NONNULL
 Users::_internal_mutable_values() {
   ::google::protobuf::internal::TSanRead(&_impl_);
   return &_impl_.values_;
+}
+
+// -------------------------------------------------------------------
+
+// EventCheck
+
+// string id = 1;
+inline void EventCheck::clear_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.id_.ClearToEmpty();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000001U);
+}
+inline const ::std::string& EventCheck::id() const
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:profile.EventCheck.id)
+  return _internal_id();
+}
+template <typename Arg_, typename... Args_>
+PROTOBUF_ALWAYS_INLINE void EventCheck::set_id(Arg_&& arg, Args_... args) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  _impl_.id_.Set(static_cast<Arg_&&>(arg), args..., GetArena());
+  // @@protoc_insertion_point(field_set:profile.EventCheck.id)
+}
+inline ::std::string* PROTOBUF_NONNULL EventCheck::mutable_id()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  ::std::string* _s = _internal_mutable_id();
+  // @@protoc_insertion_point(field_mutable:profile.EventCheck.id)
+  return _s;
+}
+inline const ::std::string& EventCheck::_internal_id() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  return _impl_.id_.Get();
+}
+inline void EventCheck::_internal_set_id(const ::std::string& value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  _impl_.id_.Set(value, GetArena());
+}
+inline ::std::string* PROTOBUF_NONNULL EventCheck::_internal_mutable_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  return _impl_.id_.Mutable( GetArena());
+}
+inline ::std::string* PROTOBUF_NULLABLE EventCheck::release_id() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:profile.EventCheck.id)
+  if (!CheckHasBit(_impl_._has_bits_[0], 0x00000001U)) {
+    return nullptr;
+  }
+  ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  auto* released = _impl_.id_.Release();
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString()) {
+    _impl_.id_.Set("", GetArena());
+  }
+  return released;
+}
+inline void EventCheck::set_allocated_id(::std::string* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000001U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000001U);
+  }
+  _impl_.id_.SetAllocated(value, GetArena());
+  if (::google::protobuf::internal::DebugHardenForceCopyDefaultString() && _impl_.id_.IsDefault()) {
+    _impl_.id_.Set("", GetArena());
+  }
+  // @@protoc_insertion_point(field_set_allocated:profile.EventCheck.id)
+}
+
+// .profile.Event event = 2;
+inline bool EventCheck::has_event() const {
+  bool value = CheckHasBit(_impl_._has_bits_[0], 0x00000002U);
+  PROTOBUF_ASSUME(!value || _impl_.event_ != nullptr);
+  return value;
+}
+inline void EventCheck::clear_event() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.event_ != nullptr) _impl_.event_->Clear();
+  ClearHasBit(_impl_._has_bits_[0],
+                  0x00000002U);
+}
+inline const ::profile::Event& EventCheck::_internal_event() const {
+  ::google::protobuf::internal::TSanRead(&_impl_);
+  const ::profile::Event* p = _impl_.event_;
+  return p != nullptr ? *p : reinterpret_cast<const ::profile::Event&>(::profile::_Event_default_instance_);
+}
+inline const ::profile::Event& EventCheck::event() const ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  // @@protoc_insertion_point(field_get:profile.EventCheck.event)
+  return _internal_event();
+}
+inline void EventCheck::unsafe_arena_set_allocated_event(
+    ::profile::Event* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (GetArena() == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.event_);
+  }
+  _impl_.event_ = reinterpret_cast<::profile::Event*>(value);
+  if (value != nullptr) {
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+  // @@protoc_insertion_point(field_unsafe_arena_set_allocated:profile.EventCheck.event)
+}
+inline ::profile::Event* PROTOBUF_NULLABLE EventCheck::release_event() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::profile::Event* released = _impl_.event_;
+  _impl_.event_ = nullptr;
+  if (::google::protobuf::internal::DebugHardenForceCopyInRelease()) {
+    auto* old = reinterpret_cast<::google::protobuf::MessageLite*>(released);
+    released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    if (GetArena() == nullptr) {
+      delete old;
+    }
+  } else {
+    if (GetArena() != nullptr) {
+      released = ::google::protobuf::internal::DuplicateIfNonNull(released);
+    }
+  }
+  return released;
+}
+inline ::profile::Event* PROTOBUF_NULLABLE EventCheck::unsafe_arena_release_event() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  // @@protoc_insertion_point(field_release:profile.EventCheck.event)
+
+  ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::profile::Event* temp = _impl_.event_;
+  _impl_.event_ = nullptr;
+  return temp;
+}
+inline ::profile::Event* PROTOBUF_NONNULL EventCheck::_internal_mutable_event() {
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (_impl_.event_ == nullptr) {
+    auto* p = ::google::protobuf::Message::DefaultConstruct<::profile::Event>(GetArena());
+    _impl_.event_ = reinterpret_cast<::profile::Event*>(p);
+  }
+  return _impl_.event_;
+}
+inline ::profile::Event* PROTOBUF_NONNULL EventCheck::mutable_event()
+    ABSL_ATTRIBUTE_LIFETIME_BOUND {
+  SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  ::profile::Event* _msg = _internal_mutable_event();
+  // @@protoc_insertion_point(field_mutable:profile.EventCheck.event)
+  return _msg;
+}
+inline void EventCheck::set_allocated_event(::profile::Event* PROTOBUF_NULLABLE value) {
+  ::google::protobuf::Arena* message_arena = GetArena();
+  ::google::protobuf::internal::TSanWrite(&_impl_);
+  if (message_arena == nullptr) {
+    delete reinterpret_cast<::google::protobuf::MessageLite*>(_impl_.event_);
+  }
+
+  if (value != nullptr) {
+    ::google::protobuf::Arena* submessage_arena = value->GetArena();
+    if (message_arena != submessage_arena) {
+      value = ::google::protobuf::internal::GetOwnedMessage(message_arena, value, submessage_arena);
+    }
+    SetHasBit(_impl_._has_bits_[0], 0x00000002U);
+  } else {
+    ClearHasBit(_impl_._has_bits_[0], 0x00000002U);
+  }
+
+  _impl_.event_ = reinterpret_cast<::profile::Event*>(value);
+  // @@protoc_insertion_point(field_set_allocated:profile.EventCheck.event)
 }
 
 // -------------------------------------------------------------------

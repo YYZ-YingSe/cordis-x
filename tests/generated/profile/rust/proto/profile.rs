@@ -137,7 +137,14 @@ pub struct Rows {
 #[derive(Clone, PartialEq, ::prost::Message)]
 pub struct Users {
     #[prost(message, repeated, tag = "1")]
-    pub values: ::prost::alloc::vec::Vec<User>,
+    pub values: cordis_sdk_core::typed::Shared<::prost::alloc::vec::Vec<User>>,
+}
+#[derive(Clone, PartialEq, ::prost::Message)]
+pub struct EventCheck {
+    #[prost(string, tag = "1")]
+    pub id: ::prost::alloc::string::String,
+    #[prost(message, optional, tag = "2")]
+    pub event: ::core::option::Option<Event>,
 }
 #[derive(Clone, PartialEq, Eq, Hash, ::prost::Message)]
 pub struct User {
@@ -375,6 +382,14 @@ impl cordis_sdk_core::typed::Walk for Users {
     fn walk(&self, depth: usize) -> ::std::result::Result<(), ::std::string::String> {
         cordis_sdk_core::typed::check_depth(depth)?;
         cordis_sdk_core::typed::Walk::walk(&self.values, depth + 1)?;
+        Ok(())
+    }
+}
+impl cordis_sdk_core::typed::Walk for EventCheck {
+    fn walk(&self, depth: usize) -> ::std::result::Result<(), ::std::string::String> {
+        cordis_sdk_core::typed::check_depth(depth)?;
+        cordis_sdk_core::typed::Walk::walk(&self.id, depth + 1)?;
+        cordis_sdk_core::typed::Walk::walk(&self.event, depth + 1)?;
         Ok(())
     }
 }

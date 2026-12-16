@@ -4,14 +4,14 @@ import type { Validation } from './validation.ts';
 import type { Message } from './message.ts';
 import { Refusal, RpcError } from './error.ts';
 import type { Value } from './value.ts';
-export { protobuf } from './protobuf.ts';
+export { protobuf, reuseReadonlyInputs } from './protobuf.ts';
 import type { MessageCodec as Codec } from './protobuf.ts';
 function identity<T>(shape: MessageContract, codec: Codec<T>) { if (shape.message !== codec.message)
     throw new Error('codec/contract message mismatch'); }
-export function input<T>(value: Message, shape: MessageContract, codec: Codec<T>, policy: Validation = 'contract'): T {
+export function input<T>(value: Message, shape: MessageContract, codec: Codec<T>, policy: Validation = 'contract', receiver?: object): T {
     try {
         identity(shape, codec);
-        return codec.decode(value, policy);
+        return codec.decode(value, policy, receiver);
     }
     catch (error) {
         throw new Refusal('invalid_argument', String(error));

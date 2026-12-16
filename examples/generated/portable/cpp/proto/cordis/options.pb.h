@@ -918,6 +918,10 @@ inline constexpr int kMaximumFieldNumber = 51008;
 extern ::google::protobuf::internal::ExtensionIdentifier<
     ::google::protobuf::FieldOptions, ::google::protobuf::internal::PrimitiveTypeTraits< ::int64_t >, 18, false>
     maximum;
+inline constexpr int kSharedListFieldNumber = 51017;
+extern ::google::protobuf::internal::ExtensionIdentifier<
+    ::google::protobuf::FieldOptions, ::google::protobuf::internal::PrimitiveTypeTraits< bool >, 8, false>
+    shared_list;
 inline constexpr int kSelectedFieldNumber = 51009;
 extern ::google::protobuf::internal::ExtensionIdentifier<
     ::google::protobuf::OneofOptions, ::google::protobuf::internal::PrimitiveTypeTraits< bool >, 8, false>

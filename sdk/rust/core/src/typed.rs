@@ -3,6 +3,8 @@ use crate::{Failure, Value};
 use cordis_contract::MessageContract;
 mod controls;
 pub use controls::{Event, Factory, Flow, Middleware, Next, Provision};
+mod shared;
+pub use shared::Shared;
 pub fn bindings(text: &str) -> crate::Bindings {
     serde_json::from_str(text).expect("generated control bindings")
 }

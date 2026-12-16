@@ -3,6 +3,19 @@
 Use generated service clients and the SDK Context for business calls. Node
 programs start with `run` from `@cordis-x/sdk/adapters/process`.
 
+Generated handlers receive independently editable messages by default. A
+read-only server may call `typed.reuseReadonlyInputs(this, RequestSchema)`
+and call the returned release function on close. This permits reuse of a
+byte-identical prefix in a single-field wrapper with a repeated message
+marked `(cordis.schema.shared_list) = true`. Treat the entire input as
+immutable. The per-instance cache retains at most one request up to 1 MiB.
+Only contract bindings participate. Checked and audit decode the complete
+input. Middleware receives its own editable message.
+
+The same annotation leaves C++ protobuf fields unchanged. In Rust, initialize
+marked fields with `items.into()`. Clones share the list until a mutable
+borrow detaches it. Use `into_inner()` to recover an owned vector.
+
 Browser embeddings import `serve` and `portConnection` from
 `@cordis-x/sdk/adapters/browser`. The embedding supplies an owned MessagePort
 carrying complete binary Session frames and establishes the corresponding host

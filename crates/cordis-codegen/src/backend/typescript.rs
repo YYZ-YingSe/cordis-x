@@ -122,7 +122,7 @@ fn dispatch(w: &mut Writer, methods: &[Operation], server: &str) {
             w.open("{");
         }
         w.line(format!(
-            "const decoded = sdk.typed.input(args, {p}Signature.args, {}, ctx.validation);",
+            "const decoded = sdk.typed.input(args, {p}Signature.args, {}, ctx.validation, {server});",
             codec(&o.args)
         ));
         w.line(format!("const result = await sdk.typed.checked({p}Signature.errors, async () => {server}.{}(ctx, {}{}));",o.name,if o.wire.is_none(){"method, "}else{""},from_wire(&o.args,"decoded")));
@@ -296,7 +296,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
                 w.open("{");
             }
             w.line(format!(
-                "const decoded = sdk.typed.input(args, {rp}Signature.args, {}, ctx.validation);",
+                "const decoded = sdk.typed.input(args, {rp}Signature.args, {}, ctx.validation, server);",
                 codec(&r.args)
             ));
             w.line(format!("const object = await sdk.typed.checked({rp}Signature.errors, async () => server.{}(ctx, {}decoded));",r.name,if r.wire.is_none(){"kind, "}else{""}));

@@ -13,7 +13,7 @@ import type { Message, UnknownEnum } from "@bufbuild/protobuf";
  * Describes the file profile.proto.
  */
 export const file_profile: GenFile = /*@__PURE__*/
-  fileDesc("Cg1wcm9maWxlLnByb3RvEgdwcm9maWxlIk4KCk9wdGlvbkJvb2wSIQoEbm9uZRgBIAEoDjIRLmNvcmRpcy5kYXRhLk51bGxIABIOCgRzb21lGAIgASgISAA6BODzGAFCBwoFc3RhdGUiaQoQT3B0aW9uT3B0aW9uQm9vbBIhCgRub25lGAEgASgOMhEuY29yZGlzLmRhdGEuTnVsbEgAEiMKBHNvbWUYAiABKAsyEy5wcm9maWxlLk9wdGlvbkJvb2xIADoE4PMYAUIHCgVzdGF0ZSJRCgxOdWxsYWJsZUJvb2wSIQoEbnVsbBgBIAEoDjIRLmNvcmRpcy5kYXRhLk51bGxIABIPCgV2YWx1ZRgCIAEoCEgAOgTg8xgCQgcKBXN0YXRlIh4KBkZpeGVkMxIUCgZ2YWx1ZXMYASADKAFCBPDzGAMiFQoDUm93Eg4KBnZhbHVlcxgBIAMoEiIkCgRSb3dzEhwKBnZhbHVlcxgBIAMoCzIMLnByb2ZpbGUuUm93IiYKBVVzZXJzEh0KBnZhbHVlcxgBIAMoCzINLnByb2ZpbGUuVXNlciIyCgRVc2VyEhUKAmlkGAEgASgEQgTo8xgBSACIAQESDAoEbmFtZRgCIAEoCUIFCgNfaWQidQoHVXNlck1hcBIsCgZ2YWx1ZXMYASADKAsyHC5wcm9maWxlLlVzZXJNYXAuVmFsdWVzRW50cnkaPAoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEhwKBXZhbHVlGAIgASgLMg0ucHJvZmlsZS5Vc2VyOgI4ASJ8CglNYXBPZk1hcHMSLgoGdmFsdWVzGAEgAygLMh4ucHJvZmlsZS5NYXBPZk1hcHMuVmFsdWVzRW50cnkaPwoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEh8KBXZhbHVlGAIgASgLMhAucHJvZmlsZS5Vc2VyTWFwOgI4ASJrCgVFdmVudBIgCgdjcmVhdGVkGAEgASgLMg0ucHJvZmlsZS5Vc2VySAASEQoHcmVtb3ZlZBgCIAEoBEgAEh8KBWJhdGNoGAMgASgLMg4ucHJvZmlsZS5Vc2Vyc0gAOgTg8xgDQgYKBGJvZHkiNgoEVHJlZRINCgVsYWJlbBgBIAEoCRIfCghjaGlsZHJlbhgCIAMoCzINLnByb2ZpbGUuVHJlZSIlCgVMaW5rQRIcCgRuZXh0GAEgASgLMg4ucHJvZmlsZS5MaW5rQiIlCgVMaW5rQhIcCgRuZXh0GAEgASgLMg4ucHJvZmlsZS5MaW5rQSI1CgZDb25maWcSIQoFbGltaXQYASABKA1CDejzGAH48xgCgPQYyAFIAIgBAUIICgZfbGltaXQi3AcKBERhdGESHgoLaW50MzJfdmFsdWUYASABKAVCBOjzGAFIAIgBARIUCgx1aW50MzJfdmFsdWUYAiABKA0SEwoLaW50NjRfdmFsdWUYAyABKAMSFAoMdWludDY0X3ZhbHVlGAQgASgEEhUKDWZsb2F0MzJfdmFsdWUYBSABKAISFQoNZmxvYXQ2NF92YWx1ZRgGIAEoARIPCgdib29sZWFuGAcgASgIEgwKBHRleHQYCCABKAkSDgoGYmluYXJ5GAkgASgMEh8KBnN0YXR1cxgKIAEoDjIPLnByb2ZpbGUuU3RhdHVzEg0KBWZsYWdzGAsgAygIEhwKBXVzZXJzGAwgAygLMg0ucHJvZmlsZS5Vc2VyEikKBmdyb3VwcxgNIAMoCzIZLnByb2ZpbGUuRGF0YS5Hcm91cHNFbnRyeRIrCgdpbmRleGVkGA4gAygLMhoucHJvZmlsZS5EYXRhLkluZGV4ZWRFbnRyeRIrCgd0b2dnbGVzGA8gAygLMhoucHJvZmlsZS5EYXRhLlRvZ2dsZXNFbnRyeRIdCgZtYXRyaXgYECABKAsyDS5wcm9maWxlLlJvd3MSIgoGbmVzdGVkGBEgASgLMhIucHJvZmlsZS5NYXBPZk1hcHMSIQoIcG9zaXRpb24YEiABKAsyDy5wcm9maWxlLkZpeGVkMxIvCgZvcHRpb24YEyABKAsyGS5wcm9maWxlLk9wdGlvbk9wdGlvbkJvb2xCBOjzGAESJwoIbnVsbGFibGUYFCABKAsyFS5wcm9maWxlLk51bGxhYmxlQm9vbBIrCg5vcHRpb25hbF9pdGVtcxgVIAMoCzITLnByb2ZpbGUuT3B0aW9uQm9vbBIeCgZldmVudHMYFiADKAsyDi5wcm9maWxlLkV2ZW50EhsKBHRyZWUYFyABKAsyDS5wcm9maWxlLlRyZWUSHQoFbGlua3MYGCABKAsyDi5wcm9maWxlLkxpbmtBEioKB2R5bmFtaWMYGSABKAsyGS5jb3JkaXMuZGF0YS5EeW5hbWljVmFsdWUSHwoEdW5pdBgaIAEoCzIRLmNvcmRpcy5kYXRhLlVuaXQaPQoLR3JvdXBzRW50cnkSCwoDa2V5GAEgASgJEh0KBXZhbHVlGAIgASgLMg4ucHJvZmlsZS5Vc2VyczoCOAEaLgoMSW5kZXhlZEVudHJ5EgsKA2tleRgBIAEoAxINCgV2YWx1ZRgCIAEoCToCOAEaLgoMVG9nZ2xlc0VudHJ5EgsKA2tleRgBIAEoCBINCgV2YWx1ZRgCIAEoBDoCOAFCDgoMX2ludDMyX3ZhbHVlKkQKBlN0YXR1cxISCg5TVEFUVVNfVU5LTk9XThAAEhEKDVNUQVRVU19BQ1RJVkUQARITCg9TVEFUVVNfRElTQUJMRUQQAjLFAQoFUHJvYmUSJAoERWNobxINLnByb2ZpbGUuRGF0YRoNLnByb2ZpbGUuRGF0YRIwCgZOdW1iZXISEi5jb3JkaXMuZGF0YS5JbnQ2NBoSLmNvcmRpcy5kYXRhLkludDY0EjoKBEZhaWwSES5jb3JkaXMuZGF0YS5UZXh0GhEuY29yZGlzLmRhdGEuVW5pdCIM0vMYCGV4cGVjdGVkGijC8xgkCg9leGFtcGxlLnByb2ZpbGUSATEaDnByb2ZpbGUuQ29uZmlnYgZwcm90bzM", [file_cordis_options, file_cordis_types]);
+  fileDesc("Cg1wcm9maWxlLnByb3RvEgdwcm9maWxlIk4KCk9wdGlvbkJvb2wSIQoEbm9uZRgBIAEoDjIRLmNvcmRpcy5kYXRhLk51bGxIABIOCgRzb21lGAIgASgISAA6BODzGAFCBwoFc3RhdGUiaQoQT3B0aW9uT3B0aW9uQm9vbBIhCgRub25lGAEgASgOMhEuY29yZGlzLmRhdGEuTnVsbEgAEiMKBHNvbWUYAiABKAsyEy5wcm9maWxlLk9wdGlvbkJvb2xIADoE4PMYAUIHCgVzdGF0ZSJRCgxOdWxsYWJsZUJvb2wSIQoEbnVsbBgBIAEoDjIRLmNvcmRpcy5kYXRhLk51bGxIABIPCgV2YWx1ZRgCIAEoCEgAOgTg8xgCQgcKBXN0YXRlIh4KBkZpeGVkMxIUCgZ2YWx1ZXMYASADKAFCBPDzGAMiFQoDUm93Eg4KBnZhbHVlcxgBIAMoEiIkCgRSb3dzEhwKBnZhbHVlcxgBIAMoCzIMLnByb2ZpbGUuUm93IiwKBVVzZXJzEiMKBnZhbHVlcxgBIAMoCzINLnByb2ZpbGUuVXNlckIEyPQYASI3CgpFdmVudENoZWNrEgoKAmlkGAEgASgJEh0KBWV2ZW50GAIgASgLMg4ucHJvZmlsZS5FdmVudCIyCgRVc2VyEhUKAmlkGAEgASgEQgTo8xgBSACIAQESDAoEbmFtZRgCIAEoCUIFCgNfaWQidQoHVXNlck1hcBIsCgZ2YWx1ZXMYASADKAsyHC5wcm9maWxlLlVzZXJNYXAuVmFsdWVzRW50cnkaPAoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEhwKBXZhbHVlGAIgASgLMg0ucHJvZmlsZS5Vc2VyOgI4ASJ8CglNYXBPZk1hcHMSLgoGdmFsdWVzGAEgAygLMh4ucHJvZmlsZS5NYXBPZk1hcHMuVmFsdWVzRW50cnkaPwoLVmFsdWVzRW50cnkSCwoDa2V5GAEgASgJEh8KBXZhbHVlGAIgASgLMhAucHJvZmlsZS5Vc2VyTWFwOgI4ASJrCgVFdmVudBIgCgdjcmVhdGVkGAEgASgLMg0ucHJvZmlsZS5Vc2VySAASEQoHcmVtb3ZlZBgCIAEoBEgAEh8KBWJhdGNoGAMgASgLMg4ucHJvZmlsZS5Vc2Vyc0gAOgTg8xgDQgYKBGJvZHkiNgoEVHJlZRINCgVsYWJlbBgBIAEoCRIfCghjaGlsZHJlbhgCIAMoCzINLnByb2ZpbGUuVHJlZSIlCgVMaW5rQRIcCgRuZXh0GAEgASgLMg4ucHJvZmlsZS5MaW5rQiIlCgVMaW5rQhIcCgRuZXh0GAEgASgLMg4ucHJvZmlsZS5MaW5rQSI1CgZDb25maWcSIQoFbGltaXQYASABKA1CDejzGAH48xgCgPQYyAFIAIgBAUIICgZfbGltaXQi3AcKBERhdGESHgoLaW50MzJfdmFsdWUYASABKAVCBOjzGAFIAIgBARIUCgx1aW50MzJfdmFsdWUYAiABKA0SEwoLaW50NjRfdmFsdWUYAyABKAMSFAoMdWludDY0X3ZhbHVlGAQgASgEEhUKDWZsb2F0MzJfdmFsdWUYBSABKAISFQoNZmxvYXQ2NF92YWx1ZRgGIAEoARIPCgdib29sZWFuGAcgASgIEgwKBHRleHQYCCABKAkSDgoGYmluYXJ5GAkgASgMEh8KBnN0YXR1cxgKIAEoDjIPLnByb2ZpbGUuU3RhdHVzEg0KBWZsYWdzGAsgAygIEhwKBXVzZXJzGAwgAygLMg0ucHJvZmlsZS5Vc2VyEikKBmdyb3VwcxgNIAMoCzIZLnByb2ZpbGUuRGF0YS5Hcm91cHNFbnRyeRIrCgdpbmRleGVkGA4gAygLMhoucHJvZmlsZS5EYXRhLkluZGV4ZWRFbnRyeRIrCgd0b2dnbGVzGA8gAygLMhoucHJvZmlsZS5EYXRhLlRvZ2dsZXNFbnRyeRIdCgZtYXRyaXgYECABKAsyDS5wcm9maWxlLlJvd3MSIgoGbmVzdGVkGBEgASgLMhIucHJvZmlsZS5NYXBPZk1hcHMSIQoIcG9zaXRpb24YEiABKAsyDy5wcm9maWxlLkZpeGVkMxIvCgZvcHRpb24YEyABKAsyGS5wcm9maWxlLk9wdGlvbk9wdGlvbkJvb2xCBOjzGAESJwoIbnVsbGFibGUYFCABKAsyFS5wcm9maWxlLk51bGxhYmxlQm9vbBIrCg5vcHRpb25hbF9pdGVtcxgVIAMoCzITLnByb2ZpbGUuT3B0aW9uQm9vbBIeCgZldmVudHMYFiADKAsyDi5wcm9maWxlLkV2ZW50EhsKBHRyZWUYFyABKAsyDS5wcm9maWxlLlRyZWUSHQoFbGlua3MYGCABKAsyDi5wcm9maWxlLkxpbmtBEioKB2R5bmFtaWMYGSABKAsyGS5jb3JkaXMuZGF0YS5EeW5hbWljVmFsdWUSHwoEdW5pdBgaIAEoCzIRLmNvcmRpcy5kYXRhLlVuaXQaPQoLR3JvdXBzRW50cnkSCwoDa2V5GAEgASgJEh0KBXZhbHVlGAIgASgLMg4ucHJvZmlsZS5Vc2VyczoCOAEaLgoMSW5kZXhlZEVudHJ5EgsKA2tleRgBIAEoAxINCgV2YWx1ZRgCIAEoCToCOAEaLgoMVG9nZ2xlc0VudHJ5EgsKA2tleRgBIAEoCBINCgV2YWx1ZRgCIAEoBDoCOAFCDgoMX2ludDMyX3ZhbHVlKkQKBlN0YXR1cxISCg5TVEFUVVNfVU5LTk9XThAAEhEKDVNUQVRVU19BQ1RJVkUQARITCg9TVEFUVVNfRElTQUJMRUQQAjLFAQoFUHJvYmUSJAoERWNobxINLnByb2ZpbGUuRGF0YRoNLnByb2ZpbGUuRGF0YRIwCgZOdW1iZXISEi5jb3JkaXMuZGF0YS5JbnQ2NBoSLmNvcmRpcy5kYXRhLkludDY0EjoKBEZhaWwSES5jb3JkaXMuZGF0YS5UZXh0GhEuY29yZGlzLmRhdGEuVW5pdCIM0vMYCGV4cGVjdGVkGijC8xgkCg9leGFtcGxlLnByb2ZpbGUSATEaDnByb2ZpbGUuQ29uZmlnYgZwcm90bzM", [file_cordis_options, file_cordis_types]);
 
 /**
  * @generated from message profile.OptionBool
@@ -171,6 +171,28 @@ export const UsersSchema: GenMessage<Users> = /*@__PURE__*/
   messageDesc(file_profile, 6);
 
 /**
+ * @generated from message profile.EventCheck
+ */
+export type EventCheck = Message<"profile.EventCheck"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: profile.Event event = 2;
+   */
+  event?: Event | undefined;
+};
+
+/**
+ * Describes the message profile.EventCheck.
+ * Use `create(EventCheckSchema)` to create a new message.
+ */
+export const EventCheckSchema: GenMessage<EventCheck> = /*@__PURE__*/
+  messageDesc(file_profile, 7);
+
+/**
  * @generated from message profile.User
  */
 export type User = Message<"profile.User"> & {
@@ -190,7 +212,7 @@ export type User = Message<"profile.User"> & {
  * Use `create(UserSchema)` to create a new message.
  */
 export const UserSchema: GenMessage<User> = /*@__PURE__*/
-  messageDesc(file_profile, 7);
+  messageDesc(file_profile, 8);
 
 /**
  * @generated from message profile.UserMap
@@ -207,7 +229,7 @@ export type UserMap = Message<"profile.UserMap"> & {
  * Use `create(UserMapSchema)` to create a new message.
  */
 export const UserMapSchema: GenMessage<UserMap> = /*@__PURE__*/
-  messageDesc(file_profile, 8);
+  messageDesc(file_profile, 9);
 
 /**
  * @generated from message profile.MapOfMaps
@@ -224,7 +246,7 @@ export type MapOfMaps = Message<"profile.MapOfMaps"> & {
  * Use `create(MapOfMapsSchema)` to create a new message.
  */
 export const MapOfMapsSchema: GenMessage<MapOfMaps> = /*@__PURE__*/
-  messageDesc(file_profile, 9);
+  messageDesc(file_profile, 10);
 
 /**
  * @generated from message profile.Event
@@ -259,7 +281,7 @@ export type Event = Message<"profile.Event"> & {
  * Use `create(EventSchema)` to create a new message.
  */
 export const EventSchema: GenMessage<Event> = /*@__PURE__*/
-  messageDesc(file_profile, 10);
+  messageDesc(file_profile, 11);
 
 /**
  * @generated from message profile.Tree
@@ -281,7 +303,7 @@ export type Tree = Message<"profile.Tree"> & {
  * Use `create(TreeSchema)` to create a new message.
  */
 export const TreeSchema: GenMessage<Tree> = /*@__PURE__*/
-  messageDesc(file_profile, 11);
+  messageDesc(file_profile, 12);
 
 /**
  * @generated from message profile.LinkA
@@ -298,7 +320,7 @@ export type LinkA = Message<"profile.LinkA"> & {
  * Use `create(LinkASchema)` to create a new message.
  */
 export const LinkASchema: GenMessage<LinkA> = /*@__PURE__*/
-  messageDesc(file_profile, 12);
+  messageDesc(file_profile, 13);
 
 /**
  * @generated from message profile.LinkB
@@ -315,7 +337,7 @@ export type LinkB = Message<"profile.LinkB"> & {
  * Use `create(LinkBSchema)` to create a new message.
  */
 export const LinkBSchema: GenMessage<LinkB> = /*@__PURE__*/
-  messageDesc(file_profile, 13);
+  messageDesc(file_profile, 14);
 
 /**
  * @generated from message profile.Config
@@ -332,7 +354,7 @@ export type Config = Message<"profile.Config"> & {
  * Use `create(ConfigSchema)` to create a new message.
  */
 export const ConfigSchema: GenMessage<Config> = /*@__PURE__*/
-  messageDesc(file_profile, 14);
+  messageDesc(file_profile, 15);
 
 /**
  * @generated from message profile.Data
@@ -474,7 +496,7 @@ export type Data = Message<"profile.Data"> & {
  * Use `create(DataSchema)` to create a new message.
  */
 export const DataSchema: GenMessage<Data> = /*@__PURE__*/
-  messageDesc(file_profile, 15);
+  messageDesc(file_profile, 16);
 
 /**
  * @generated from enum profile.Status

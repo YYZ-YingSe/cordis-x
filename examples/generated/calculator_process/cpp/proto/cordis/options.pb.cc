@@ -225,8 +225,9 @@ const char descriptor_table_protodef_cordis_2foptions_2eproto[] ABSL_ATTRIBUTE_S
     "eldOptions\030\276\216\003 \001(\r\210\001\001:3\n\007minimum\022\035.googl"
     "e.protobuf.FieldOptions\030\277\216\003 \001(\022\210\001\001:3\n\007ma"
     "ximum\022\035.google.protobuf.FieldOptions\030\300\216\003"
-    " \001(\022\210\001\001:1\n\010selected\022\035.google.protobuf.On"
-    "eofOptions\030\301\216\003 \001(\010b\006proto3"
+    " \001(\022\210\001\001:4\n\013shared_list\022\035.google.protobuf"
+    ".FieldOptions\030\311\216\003 \001(\010:1\n\010selected\022\035.goog"
+    "le.protobuf.OneofOptions\030\301\216\003 \001(\010b\006proto3"
 };
 static const ::_pbi::DescriptorTable* PROTOBUF_NONNULL const
     descriptor_table_cordis_2foptions_2eproto_deps[1] = {
@@ -236,7 +237,7 @@ static ::absl::once_flag descriptor_table_cordis_2foptions_2eproto_once;
 PROTOBUF_CONSTINIT const ::_pbi::DescriptorTable descriptor_table_cordis_2foptions_2eproto = {
     false,
     false,
-    1386,
+    1440,
     descriptor_table_protodef_cordis_2foptions_2eproto,
     "cordis/options.proto",
     &descriptor_table_cordis_2foptions_2eproto_once,
@@ -1460,6 +1461,10 @@ PROTOBUF_CONSTINIT
         maximum(kMaximumFieldNumber, ::int64_t{0});
 PROTOBUF_CONSTINIT
     PROTOBUF_ATTRIBUTE_INIT_PRIORITY2 ::_pbi::ExtensionIdentifier<
+        ::google::protobuf::FieldOptions, ::_pbi::PrimitiveTypeTraits< bool >, 8, false>
+        shared_list(kSharedListFieldNumber, false);
+PROTOBUF_CONSTINIT
+    PROTOBUF_ATTRIBUTE_INIT_PRIORITY2 ::_pbi::ExtensionIdentifier<
         ::google::protobuf::OneofOptions, ::_pbi::PrimitiveTypeTraits< bool >, 8, false>
         selected(kSelectedFieldNumber, false);
 // @@protoc_insertion_point(namespace_scope)
@@ -1524,6 +1529,9 @@ PROTOBUF_ATTRIBUTE_INIT_PRIORITY2 static ::std::false_type
             false, false, /*is_utf8=*/false),
         ::_pbi::ExtensionSet::RegisterExtension(
             &::google::protobuf::FieldOptions::default_instance(), 51008, 18,
+            false, false, /*is_utf8=*/false),
+        ::_pbi::ExtensionSet::RegisterExtension(
+            &::google::protobuf::FieldOptions::default_instance(), 51017, 8,
             false, false, /*is_utf8=*/false),
         ::_pbi::ExtensionSet::RegisterExtension(
             &::google::protobuf::OneofOptions::default_instance(), 51009, 8,

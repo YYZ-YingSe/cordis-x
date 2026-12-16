@@ -46,5 +46,8 @@ extend google.protobuf.FieldOptions {
   optional uint32 exact_size = 51006;
   optional sint64 minimum = 51007;
   optional sint64 maximum = 51008;
+  // Storage hint only. A repeated message list may share immutable backing
+  // across snapshots. Its wire format, validation and value semantics are unchanged.
+  bool shared_list = 51017;
 }
 extend google.protobuf.OneofOptions { bool selected = 51009; }
