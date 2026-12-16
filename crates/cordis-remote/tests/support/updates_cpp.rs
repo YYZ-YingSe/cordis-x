@@ -30,6 +30,7 @@ impl Files {
             std::env::consts::DLL_SUFFIX
         );
         std::fs::copy(build.join(&leaf), root.join(&leaf)).unwrap();
+        let policy = &package_policy::example_policy(self.0.join("staged"));
         PackageManifest::from_files(
             root,
             "program".into(),
@@ -38,7 +39,9 @@ impl Files {
                 (helper, FileKind::Library),
                 (leaf, FileKind::Library),
             ],
-            &package_policy::example_policy(self.0.join("staged")),
+            policy.max_files,
+            policy.max_bytes,
+            |import| policy.host_dependencies.get(import).cloned(),
         )
         .unwrap()
         .write(root)
@@ -71,12 +74,15 @@ async fn invalid_hash_and_failed_handshake_or_activation_never_change_the_live_r
     let root = app.files.0.join("wrong-contract");
     std::fs::create_dir_all(&root).unwrap();
     std::fs::copy(adder, root.join("program")).unwrap();
+    let policy = &app.files.options(Backend::Cpp).package;
     bad.artifact = Some(
         PackageManifest::from_files(
             &root,
             "program".into(),
             vec![("program".into(), FileKind::Executable)],
-            &app.files.options(Backend::Cpp).package,
+            policy.max_files,
+            policy.max_bytes,
+            |import| policy.host_dependencies.get(import).cloned(),
         )
         .unwrap()
         .write(&root)

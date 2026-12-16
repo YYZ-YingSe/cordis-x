@@ -3,6 +3,21 @@
 Use generated service clients and the SDK Context for business calls. Node
 programs start with `run` from `@cordis-x/sdk/adapters/process`.
 
+## Protocol metadata ownership
+
+Generated modules keep one local string per distinct protobuf descriptor.
+Contracts still carry their full descriptor when serialized. The SDK shares a
+decoded file registry for identical descriptors across live interfaces in the
+same JavaScript runtime. During first resolution, files resolve imports from
+previously processed files and standard types. The SDK merges the results in
+bulk without rebuilding a growing registry for every file. Each contract
+resolves its own root. The registry
+index is weak and does not own services, request values or validation policies.
+Portable file sets must be in dependency order and have unique, nonempty
+filenames outside `google/protobuf/`. The maximum decoded size is 1 MiB.
+Standard data roots come from the direct standard imports of `runtime.proto`.
+Other standard imports can satisfy dependencies without becoming data roots.
+
 Generated handlers receive independently editable messages by default. A
 read-only server may call `typed.reuseReadonlyInputs(this, RequestSchema)`
 and call the returned release function on close. This permits reuse of a

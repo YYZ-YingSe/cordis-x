@@ -227,6 +227,20 @@ fn generators_are_deterministic_and_use_library_messages() {
     let a = backend::generate(&module, &backends, &GeneratorTools::default()).unwrap();
     let b = backend::generate(&module, &backends, &GeneratorTools::default()).unwrap();
     assert_eq!(a.iter().collect::<Vec<_>>(), b.iter().collect::<Vec<_>>());
+    let ts = a
+        .iter()
+        .find(|(name, _)| *name == "typescript/module.ts")
+        .unwrap()
+        .1;
+    let shape = module
+        .services()
+        .values()
+        .next()
+        .unwrap()
+        .config
+        .descriptor();
+    assert!(!shape.is_empty());
+    assert_eq!(ts.matches(shape).count(), 1);
     assert!(a.iter().any(|(name, _)| name.ends_with("examples.pb.cc")));
     assert!(
         a.iter()

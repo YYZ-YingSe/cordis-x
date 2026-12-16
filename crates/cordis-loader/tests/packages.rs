@@ -66,6 +66,41 @@ impl Drop for Files {
     }
 }
 #[test]
+fn failed_final_member_discards_the_private_snapshot() {
+    let files = Files::new();
+    let manifest = files.manifest();
+    let reference = manifest.write(&files.0).unwrap();
+    std::fs::write(files.0.join("lib/helper.mjs"), b"substituted").unwrap();
+    let result = PreparedPackage::prepare(&reference, &files.options());
+    assert!(result.unwrap_err().to_string().contains("SHA-256 mismatch"));
+    assert_eq!(files.staged(), 0);
+}
+
+#[test]
+fn data_inventory_obeys_the_aggregate_limit_without_resolving_libraries() {
+    let files = Files::new();
+    let members: Vec<_> = files
+        .manifest()
+        .files
+        .into_iter()
+        .map(|f| (f.path, f.kind))
+        .collect();
+    let create = |limit| {
+        PackageManifest::from_files(
+            &files.0,
+            "entry.mjs".into(),
+            members.clone(),
+            2,
+            limit,
+            |_| panic!("data cannot introduce imports"),
+        )
+    };
+    assert!(create(10).is_err());
+    let inventory = create(11).unwrap();
+    assert_eq!(inventory.files[1].sha256, digest(b"helper"));
+}
+
+#[test]
 fn immutable_snapshot_owns_all_members_until_last_reference() {
     let files = Files::new();
     let manifest = files.manifest();

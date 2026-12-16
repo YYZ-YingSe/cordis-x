@@ -2,8 +2,10 @@
 #include <cordis/runtime_schema.hpp>
 #include "protobuf.hpp"
 #include "value.hpp"
+#include <map>
 #include <set>
 #include <stdexcept>
+#include <unordered_map>
 
 namespace cordis::contract {
 inline Value value_interface(bool resources) {
@@ -59,55 +61,77 @@ inline void names(Value &value, size_t &budget, const std::string &path) {
   }
   value = seen;
 }
-inline void message(Value &value, size_t &budget, size_t depth,
+// The builder borrows strings only while normalizing one owned declaration.
+// Active raw dispatch retains one root per (file set, message) and looks it up
+// by immutable node address, without hashing descriptor bytes on every call.
+using Checks =
+    std::unordered_map<const Value *, std::shared_ptr<const protobuf::Schema>>;
+struct Preparation {
+  size_t budget = 4096;
+  Checks *checks;
+  struct Source {
+    std::shared_ptr<protobuf::FileSet> files;
+    std::map<std::string_view, std::shared_ptr<const protobuf::Schema>> roots;
+  };
+  std::map<std::string_view, Source> sources;
+  explicit Preparation(Checks *index) : checks(index) {}
+};
+inline void message(Value &value, Preparation &build, size_t depth,
                     const std::string &path) {
-  take(budget, depth, path);
+  take(build.budget, depth, path);
   exact(value, {"message", "descriptor"}, path);
   if (!value["message"].is_string() || !value["descriptor"].is_string())
     fail(path, "invalid message descriptor");
-  name(value["message"].get<std::string>(), path);
-  (void)protobuf::Schema(value["message"].get<std::string>(),
-                         value["descriptor"].get<std::string>());
-  if (value["descriptor"].get_ref<const std::string &>().size() > 1398104)
-    fail(path, "schema byte limit exceeded");
+  const auto &type = value["message"].get_ref<const std::string &>();
+  const auto &encoded = value["descriptor"].get_ref<const std::string &>();
+  name(type, path);
+  auto &source = build.sources[encoded];
+  if (!source.files)
+    source.files = std::make_shared<protobuf::FileSet>(encoded);
+  auto &root = source.roots[type];
+  if (!root)
+    root = std::make_shared<const protobuf::Schema>(type, source.files);
+  if (build.checks)
+    build.checks->emplace(&value, root);
 }
-inline void method(Value &value, size_t &budget, const std::string &path) {
-  take(budget, 0, path);
+inline void method(Value &value, Preparation &build, const std::string &path) {
+  take(build.budget, 0, path);
   exact(value, {"args", "result", "errors"}, path);
-  message(value["args"], budget, 0, path + ".args");
-  message(value["result"], budget, 0, path + ".result");
-  names(value["errors"], budget, path + ".errors");
+  message(value["args"], build, 0, path + ".args");
+  message(value["result"], build, 0, path + ".result");
+  names(value["errors"], build.budget, path + ".errors");
 }
 template <typename Check>
-void dispatch(Value &value, size_t &budget, const std::string &path,
+void dispatch(Value &value, Preparation &build, const std::string &path,
               Check check) {
-  take(budget, 0, path);
+  take(build.budget, 0, path);
   exact(value, {"mode", "value"}, path);
   if (value["mode"] == "dynamic") {
-    check(value["value"], budget, path);
+    check(value["value"], build, path);
     return;
   }
   if (value["mode"] != "named" || !value["value"].is_object())
     fail(path, "invalid dispatch");
   for (auto &item : value["value"].items()) {
     name(item.key(), path);
-    check(item.value(), budget, path + "." + item.key());
+    check(item.value(), build, path + "." + item.key());
   }
 }
-inline Value normalize(Value value) {
-  size_t budget = 4096;
+inline Value normalize(Value value, Checks *index = nullptr) {
+  Preparation build(index);
+  auto &budget = build.budget;
   exact(value, {"methods", "resources", "controls", "capabilities"},
         "interface");
-  dispatch(value["methods"], budget, "methods", method);
-  dispatch(value["resources"], budget, "resources",
-           [](Value &r, size_t &budget, const std::string &path) {
+  dispatch(value["methods"], build, "methods", method);
+  dispatch(value["resources"], build, "resources",
+           [](Value &r, Preparation &build, const std::string &path) {
              exact(r, {"args", "methods", "errors", "ownership", "release"},
                    path);
              if (r["ownership"] != "caller" || r["release"] != "drain_once")
                fail(path, "unsupported resource lifecycle");
-             message(r["args"], budget, 0, path + ".args");
-             names(r["errors"], budget, path + ".errors");
-             dispatch(r["methods"], budget, path + ".methods", method);
+             message(r["args"], build, 0, path + ".args");
+             names(r["errors"], build.budget, path + ".errors");
+             dispatch(r["methods"], build, path + ".methods", method);
            });
   names(value["capabilities"], budget, "capabilities");
   if (!value["controls"].is_object())
@@ -121,14 +145,14 @@ inline Value normalize(Value value) {
     if (kind == "event" || kind == "middleware") {
       const auto member = kind == "event" ? "listener" : "handler";
       exact(control, {"kind", "contract", member}, path);
-      method(control[member], budget, path + "." + member);
+      method(control[member], build, path + "." + member);
     } else if (kind == "factory") {
       exact(control, {"kind", "config", "errors"}, path);
-      message(control["config"], budget, 0, path + ".config");
+      message(control["config"], build, 0, path + ".config");
       names(control["errors"], budget, path + ".errors");
     } else if (kind == "provision") {
       exact(control, {"kind", "contract", "value"}, path);
-      message(control["value"], budget, 0, path + ".value");
+      message(control["value"], build, 0, path + ".value");
     } else
       fail(path, "unknown control kind");
     if (kind != "factory") {
@@ -167,19 +191,30 @@ inline const Value &operation(const Value &dispatch, const std::string &name) {
     fail(name, "undeclared operation");
   return dispatch.at("value").at(name);
 }
-template <class Data>
-inline void check_value(const Value &descriptor, const Data &value,
-                        const std::string &path, Validation policy = Validation::Checked) {
-  if constexpr (std::is_same_v<Data, cordis::Message>) {
-    if (policy == Validation::Contract) return;
+class Prepared {
+  Checks checks_;
+
+public:
+  const Value schema;
+  explicit Prepared(Value value, bool raw = true)
+      : schema(normalize(std::move(value), raw ? &checks_ : nullptr)) {}
+  Prepared(const Prepared &) = delete;
+  const protobuf::Schema &root(const Value &node) const {
+    return *checks_.at(&node);
   }
-  try {
-    protobuf::Schema schema(descriptor.at("message").get<std::string>(),
-                            descriptor.at("descriptor").get<std::string>());
-    if constexpr (std::is_same_v<Data, cordis::Message>) schema.check(value, policy);
-    else schema.check(value);
-  } catch (const std::exception &error) {
-    fail(path, error.what());
+  template <class Data>
+  void check(const Value &node, const Data &value, const std::string &path,
+             Validation policy = Validation::Checked) const {
+    try {
+      if constexpr (std::is_same_v<Data, cordis::Message>) {
+        if (policy != Validation::Contract)
+          root(node).check(value, policy);
+      } else {
+        root(node).check(value);
+      }
+    } catch (const std::exception &error) {
+      fail(path, error.what());
+    }
   }
-}
+};
 } // namespace cordis::contract

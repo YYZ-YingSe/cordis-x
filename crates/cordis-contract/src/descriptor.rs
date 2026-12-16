@@ -136,8 +136,12 @@ impl Descriptor {
         self
     }
     pub fn new(interface: Interface) -> Result<Self, Difference> {
-        let mut budget = 4096;
-        interface.check(&mut budget)?;
+        let mut preparation = Preparation {
+            remaining: 4096,
+            messages: Vec::new(),
+        };
+        interface.check(&mut preparation)?;
+        crate::protobuf::prepare_messages(&mut preparation.messages)?;
         Ok(Self(
             Arc::new(Definition {
                 source: interface,
@@ -305,17 +309,26 @@ fn compare_type(a: &MessageContract, b: &MessageContract, path: &str) -> Result<
         ))
     }
 }
-fn take(budget: &mut usize, depth: usize, path: &str) -> Result<(), Difference> {
-    if *budget == 0 || depth > 32 {
+struct Preparation<'a> {
+    remaining: usize,
+    messages: Vec<(&'a MessageContract, String)>,
+}
+fn take(budget: &mut Preparation<'_>, depth: usize, path: &str) -> Result<(), Difference> {
+    if budget.remaining == 0 || depth > 32 {
         return Err(fail(path, "descriptor exceeds node/depth limit"));
     }
-    *budget -= 1;
+    budget.remaining -= 1;
     Ok(())
 }
 impl MessageContract {
-    fn check(&self, budget: &mut usize, depth: usize, path: &str) -> Result<(), Difference> {
+    fn check<'a>(
+        &'a self,
+        budget: &mut Preparation<'a>,
+        depth: usize,
+        path: &str,
+    ) -> Result<(), Difference> {
         take(budget, depth, path)?;
-        self.resolve().map_err(|e| fail(path, e))?;
+        budget.messages.push((self, path.to_owned()));
         Ok(())
     }
     fn encode(&self, out: &mut Vec<u8>) {
@@ -323,11 +336,11 @@ impl MessageContract {
         string(out, self.descriptor());
     }
 }
-fn check_dispatch<T>(
-    value: &Dispatch<T>,
-    budget: &mut usize,
+fn check_dispatch<'a, T>(
+    value: &'a Dispatch<T>,
+    budget: &mut Preparation<'a>,
     path: &str,
-    check: impl Fn(&T, &mut usize, &str) -> Result<(), Difference>,
+    check: impl Fn(&'a T, &mut Preparation<'a>, &str) -> Result<(), Difference>,
 ) -> Result<(), Difference> {
     take(budget, 0, path)?;
     match value {
@@ -343,7 +356,7 @@ fn check_dispatch<T>(
 }
 fn check_names(
     values: &BTreeSet<String>,
-    budget: &mut usize,
+    budget: &mut Preparation<'_>,
     path: &str,
 ) -> Result<(), Difference> {
     for value in values {
@@ -352,7 +365,11 @@ fn check_names(
     }
     Ok(())
 }
-fn check_method(value: &Method, budget: &mut usize, path: &str) -> Result<(), Difference> {
+fn check_method<'a>(
+    value: &'a Method,
+    budget: &mut Preparation<'a>,
+    path: &str,
+) -> Result<(), Difference> {
     take(budget, 0, path)?;
     value.args.check(budget, 0, &format!("{path}.args"))?;
     value.result.check(budget, 0, &format!("{path}.result"))?;
@@ -383,7 +400,7 @@ impl Interface {
             controls: BTreeMap::new(),
         }
     }
-    fn check(&self, budget: &mut usize) -> Result<(), Difference> {
+    fn check<'a>(&'a self, budget: &mut Preparation<'a>) -> Result<(), Difference> {
         check_dispatch(&self.methods, budget, "methods", check_method)?;
         check_dispatch(&self.resources, budget, "resources", |r, budget, path| {
             if r.ownership != "caller" || r.release != "drain_once" {

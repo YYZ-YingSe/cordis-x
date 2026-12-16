@@ -27,8 +27,15 @@ impl ArtifactRef {
         let location = path
             .to_str()
             .ok_or_else(|| Error::Artifact("artifact path must be UTF-8".into()))?;
-        let bytes = read_file(location, max_bytes)?;
-        Ok(Self::from_bytes(location, &bytes))
+        let mut file = bounded_file(location, max_bytes)?;
+        let mut hash = Sha256::new();
+        let size = std::io::copy(&mut file, &mut hash)
+            .map_err(|error| Error::Artifact(format!("{location}: {error}")))?;
+        check_size(location, size, max_bytes)?;
+        Ok(Self {
+            location: location.to_owned(),
+            sha256: format!("{:x}", hash.finalize()),
+        })
     }
 
     pub fn validate(&self) -> Result<()> {
@@ -67,23 +74,42 @@ impl ArtifactRef {
         Ok(bytes)
     }
 }
-pub(crate) fn read_file(path: &str, max_bytes: usize) -> Result<Vec<u8>> {
+fn bounded_file(path: &str, max_bytes: usize) -> Result<std::io::Take<std::fs::File>> {
     if max_bytes == 0 {
         return Err(Error::Artifact(
             "artifact size limit must be positive".into(),
         ));
     }
-    let mut bytes = Vec::new();
-    std::fs::File::open(path)
-        .and_then(|file| {
-            file.take(max_bytes.saturating_add(1) as u64)
-                .read_to_end(&mut bytes)
-        })
-        .map_err(|error| Error::Artifact(format!("{path}: {error}")))?;
-    if bytes.len() > max_bytes {
+    let file =
+        std::fs::File::open(path).map_err(|error| Error::Artifact(format!("{path}: {error}")))?;
+    Ok(file.take((max_bytes as u64).saturating_add(1)))
+}
+
+fn check_size(path: &str, size: u64, max_bytes: usize) -> Result<()> {
+    if size > max_bytes as u64 {
         return Err(Error::Artifact(format!(
             "{path}: artifact exceeds {max_bytes} bytes"
         )));
     }
+    Ok(())
+}
+
+pub(crate) fn read_file(path: &str, max_bytes: usize) -> Result<Vec<u8>> {
+    let mut file = bounded_file(path, max_bytes)?;
+    // A length hint avoids geometric growth for native images. Bound the read
+    // independently because the file may grow after metadata was obtained.
+    let size = file
+        .get_ref()
+        .metadata()
+        .map_err(|e| Error::Artifact(format!("{path}: {e}")))?
+        .len();
+    check_size(path, size, max_bytes)?;
+    let mut bytes = Vec::new();
+    bytes
+        .try_reserve_exact(size as usize)
+        .map_err(|e| Error::Artifact(format!("{path}: {e}")))?;
+    file.read_to_end(&mut bytes)
+        .map_err(|error| Error::Artifact(format!("{path}: {error}")))?;
+    check_size(path, bytes.len() as u64, max_bytes)?;
     Ok(bytes)
 }

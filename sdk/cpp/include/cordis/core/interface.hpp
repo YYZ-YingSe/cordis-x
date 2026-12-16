@@ -1,16 +1,15 @@
 #pragma once
-#include "value.hpp"
+#include "contract.hpp"
 #include <map>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
 
 namespace cordis {
-struct InterfaceDefinition {
-  const Value schema;
+struct InterfaceDefinition : contract::Prepared {
   const std::string digest;
   InterfaceDefinition(Value value, std::string identity)
-      : schema(std::move(value)), digest(std::move(identity)) {}
+      : Prepared(std::move(value)), digest(std::move(identity)) {}
 };
 using InterfaceDescriptor = std::shared_ptr<const InterfaceDefinition>;
 

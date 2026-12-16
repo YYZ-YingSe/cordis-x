@@ -15,11 +15,12 @@ def main():
     sources = ROOT / "protocols/protobuf"
     output = ROOT / "protocols/generated/runtime"
     messages(sources, ["cordis/options.proto", "cordis/types.proto", "transport.proto"], "cpp", output / "cpp")
-    schema(sources, output / "resources/schema.base64", output / "cpp/cordis/runtime_schema.hpp")
+    encoded, roots = schema(sources, output)
     typescript = ROOT / "sdk/typescript/generated"
     messages(sources, ["transport.proto"], "es", typescript)
-    encoded = (output / "resources/schema.base64").read_text().strip()
-    write(typescript / "message-schema.ts", "// @generated\nexport const runtimeSchema = " + json.dumps(encoded) + ";\n")
+    write(typescript / "message-schema.ts",
+          "// @generated\nexport const runtimeSchema = " + json.dumps(encoded) + ";\n"
+          "export const standardData = " + json.dumps(roots, indent=2) + " as const;\n")
 
 
 if __name__ == "__main__":

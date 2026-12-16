@@ -10,8 +10,69 @@ use crate::{
 pub struct Typescript {
     pub sdk: String,
 }
-fn value<T: serde::Serialize>(v: &T) -> String {
-    format!("JSON.parse({})", lit(&serde_json::to_string(v).unwrap()))
+/// Only descriptor strings are interned. Generated object literals still allocate
+/// independent maps and arrays for every consumer, including service exports.
+#[derive(Default)]
+struct Literals {
+    descriptors: std::collections::BTreeMap<String, usize>,
+}
+
+impl Literals {
+    fn value(&mut self, value: &impl serde::Serialize) -> String {
+        self.expression(&serde_json::to_value(value).expect("portable binding"))
+    }
+
+    fn expression(&mut self, value: &serde_json::Value) -> String {
+        use serde_json::Value;
+        match value {
+            Value::Array(values) => {
+                let items = values
+                    .iter()
+                    .map(|v| self.expression(v))
+                    .collect::<Vec<_>>();
+                format!("[{}]", items.join(","))
+            }
+            Value::Object(fields) => {
+                let entries = fields
+                    .iter()
+                    .map(|(key, v)| {
+                        if key == "descriptor"
+                            && fields.contains_key("message")
+                            && let Some(text) = v.as_str()
+                        {
+                            let next = self.descriptors.len();
+                            let index = self.descriptors.entry(text.to_owned()).or_insert(next);
+                            return format!("descriptor: __cordisDescriptors[{index}]!");
+                        }
+                        // A literal __proto__ changes an object's prototype. Computed
+                        // keys have the ordinary own-property semantics of JSON.
+                        let name = if key == "__proto__" {
+                            "[\"__proto__\"]".into()
+                        } else {
+                            lit(key)
+                        };
+                        format!("{name}:{}", self.expression(v))
+                    })
+                    .collect::<Vec<_>>();
+                format!("{{{}}}", entries.join(","))
+            }
+            _ => value.to_string(),
+        }
+    }
+
+    fn emit(self, w: &mut Writer) {
+        if self.descriptors.is_empty() {
+            return;
+        }
+        let mut table = vec![String::new(); self.descriptors.len()];
+        for (text, index) in self.descriptors {
+            table[index] = text;
+        }
+        w.line(format!(
+            "const __cordisDescriptors: readonly string[] = {};",
+            serde_json::to_string(&table).expect("descriptor strings")
+        ));
+    }
 }
 fn ty(s: &Shape) -> String {
     format!(
@@ -58,11 +119,11 @@ fn error_type(w: &mut Writer, p: &str, errors: &std::collections::BTreeSet<Strin
     };
     w.line(format!("export class {p}Error extends sdk.RpcError {{ constructor(code: {codes}, message: string) {{ super(code, message); }} }}"));
 }
-fn operation_descriptor(w: &mut Writer, o: &Operation) {
+fn operation_descriptor(w: &mut Writer, literals: &mut Literals, o: &Operation) {
     w.line(format!(
         "const {}Signature: sdk.MethodContract = {};",
         o.prefix,
-        value(&o.signature)
+        literals.value(&o.signature)
     ));
     error_type(w, &o.prefix, &o.signature.errors);
 }
@@ -137,10 +198,14 @@ fn dispatch(w: &mut Writer, methods: &[Operation], server: &str) {
         w.line("throw new sdk.Refusal('unknown_method', method);");
     }
 }
-fn object_interface(w: &mut Writer, object: &super::plan::ObjectInterface) {
+fn object_interface(
+    w: &mut Writer,
+    literals: &mut Literals,
+    object: &super::plan::ObjectInterface,
+) {
     let p = &object.prefix;
     for o in &object.methods {
-        operation_descriptor(w, o);
+        operation_descriptor(w, literals, o);
     }
     w.open(format!("export interface {p}Server {{"));
     for o in &object.methods {
@@ -167,7 +232,7 @@ fn object_interface(w: &mut Writer, object: &super::plan::ObjectInterface) {
     w.line("private constructor(handle: sdk.InterfaceRef) { this.handle = handle; }");
     w.line(format!(
         "static #definition?: sdk.Interface;\nstatic descriptor(): sdk.Interface {{ return {p}Client.#definition ??= sdk.typed.prepareInterface({}); }}",
-        value(&cordis_contract::portable::encode(&object.descriptor))
+        literals.value(&cordis_contract::portable::encode(&object.descriptor))
     ));
     w.line(format!("static fromReference(value: {}) : {p}Client {{ return new {p}Client(new sdk.InterfaceRef(value.key, {})); }}",ty(&object.reference),lit(object.descriptor.digest())));
     w.line(format!(
@@ -182,19 +247,19 @@ fn object_interface(w: &mut Writer, object: &super::plan::ObjectInterface) {
     w.line("async dispose(ctx: sdk.Context): Promise<void> { await this.handle.dispose(ctx); }");
     w.close("}");
 }
-fn service(w: &mut Writer, module: &Module, s: &Service) {
+fn service(w: &mut Writer, literals: &mut Literals, module: &Module, s: &Service) {
     let p = &s.prefix;
     let model = &module.services()[&s.key];
-    controls(w, s);
+    controls(w, literals, s);
     for r in &s.resources {
         let rp = &r.prefix;
         w.line(format!(
             "const {rp}Signature: sdk.ResourceContract = {};",
-            value(&r.contract)
+            literals.value(&r.contract)
         ));
         error_type(w, rp, &r.contract.errors);
         for o in &r.methods {
-            operation_descriptor(w, o);
+            operation_descriptor(w, literals, o);
         }
         w.open(format!("export interface {rp}Server {{"));
         for o in &r.methods {
@@ -225,7 +290,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
         w.close("}");
     }
     for o in &s.methods {
-        operation_descriptor(w, o);
+        operation_descriptor(w, literals, o);
     }
     w.open(format!("export interface {p}Server {{"));
     w.line("activate?(ctx: sdk.Context): Promise<void>;");
@@ -250,7 +315,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
     w.open(format!("export function {p}Export(create: (config: {}) => {p}Server | Promise<{p}Server>, config: sdk.Value): sdk.Service {{",ty(&s.config)));
     w.line(format!(
         "const decoded = sdk.typed.jsonInput(config, {}, {});",
-        value(&model.config),
+        literals.value(&model.config),
         codec(&s.config)
     ));
     w.line(format!("let server: {p}Server | undefined;"));
@@ -259,12 +324,15 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
     w.line("typedDispatch: true,");
     w.line(format!("interface: {p}Client.interface(),"));
     let bindings = model.bindings();
-    w.line(format!("events: {},", value(&bindings["events"])));
-    w.line(format!("middleware: {},", value(&bindings["middleware"])));
-    w.line(format!("composition: {},", value(&serde_json::json!({"factories":bindings["factories"], "provisions":bindings["provisions"]}))));
+    w.line(format!("events: {},", literals.value(&bindings["events"])));
+    w.line(format!(
+        "middleware: {},",
+        literals.value(&bindings["middleware"])
+    ));
+    w.line(format!("composition: {},", literals.value(&serde_json::json!({"factories":bindings["factories"], "provisions":bindings["provisions"]}))));
     w.line(format!(
         "contract: {},",
-        value(&serde_json::json!({"name":model.name,"revision":model.revision}))
+        literals.value(&serde_json::json!({"name":model.name,"revision":model.revision}))
     ));
     let deps: std::collections::BTreeMap<_, _> = model
         .dependencies
@@ -274,10 +342,10 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
             (&d.name, &d.revision)
         })
         .collect();
-    w.line(format!("dependencies: {},", value(&deps)));
+    w.line(format!("dependencies: {},", literals.value(&deps)));
     w.line(format!(
         "dependencyInterfaces: {},",
-        value(&dependencies(module, s))
+        literals.value(&dependencies(module, s))
     ));
     w.line("async activate(ctx) { if (server) throw new sdk.Refusal('already_active', 'service is already active'); server = await create(decoded); if (!server) throw new Error('null service implementation'); await server.activate?.(ctx); },");
     w.line("async deactivate(ctx) { await server?.deactivate?.(ctx); },");
@@ -314,7 +382,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
     w.line("/** Public identity comes from the contract, not a consumer-maintained mapping. */");
     w.line(format!(
         "static contract(): {{ name: string; revision: string }} {{ return {}; }}",
-        value(&serde_json::json!({"name":model.name,"revision":model.revision}))
+        literals.value(&serde_json::json!({"name":model.name,"revision":model.revision}))
     ));
     w.line(format!(
         "private readonly dependency = {};",
@@ -322,7 +390,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
     ));
     w.line(format!(
         "static interface(): sdk.Interface {{ return {}; }}",
-        value(&cordis_contract::portable::encode(&model.descriptor))
+        literals.value(&cordis_contract::portable::encode(&model.descriptor))
     ));
     for o in &s.methods {
         client_method(w, o, false);
@@ -358,7 +426,7 @@ fn service(w: &mut Writer, module: &Module, s: &Service) {
     }
     w.close("}");
 }
-fn controls(w: &mut Writer, service: &Service) {
+fn controls(w: &mut Writer, literals: &mut Literals, service: &Service) {
     use cordis_contract::Control;
     for control in &service.controls {
         let signature = match &control.contract {
@@ -367,13 +435,13 @@ fn controls(w: &mut Writer, service: &Service) {
                 handler: listener, ..
             } => {
                 error_type(w, &control.prefix, &listener.errors);
-                value(listener)
+                literals.value(listener)
             }
             Control::Factory { errors, .. } => {
                 error_type(w, &control.prefix, errors);
-                value(&control.contract)
+                literals.value(&control.contract)
             }
-            Control::Provision { value: shape, .. } => value(shape),
+            Control::Provision { value: shape, .. } => literals.value(shape),
         };
         w.line(format!("const {}Signature = {signature};", control.prefix));
     }
@@ -436,14 +504,17 @@ impl Backend for Typescript {
             ));
             w.line(format!("export {{ {alias} }};"));
         }
+        let mut literals = Literals::default();
+        let mut body = Writer::default();
         for object in &plan.references {
-            object_interface(&mut w, object);
+            object_interface(&mut body, &mut literals, object);
         }
         for s in &plan.services {
-            service(&mut w, module, s);
+            service(&mut body, &mut literals, module, s);
         }
+        literals.emit(&mut w);
         let mut files = Files::default();
-        files.add("typescript/module.ts", w.finish())?;
+        files.add("typescript/module.ts", w.finish() + &body.finish())?;
         Ok(files)
     }
 }

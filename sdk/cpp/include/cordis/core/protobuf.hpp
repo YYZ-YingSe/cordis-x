@@ -4,15 +4,21 @@
 #include "protobuf-wire.hpp"
 #include "value.hpp"
 #include <absl/strings/escaping.h>
+#include <algorithm>
 #include <cmath>
 #include <cordis/options.pb.h>
+#include <cordis/runtime_schema.hpp>
 #include <cordis/types.pb.h>
+#include <google/protobuf/api.pb.h>
 #include <google/protobuf/descriptor.pb.h>
+#include <google/protobuf/duration.pb.h>
 #include <google/protobuf/dynamic_message.h>
 #include <google/protobuf/empty.pb.h>
+#include <google/protobuf/field_mask.pb.h>
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/message.h>
 #include <google/protobuf/struct.pb.h>
+#include <google/protobuf/timestamp.pb.h>
 #include <google/protobuf/util/json_util.h>
 #include <google/protobuf/wrappers.pb.h>
 #include <limits>
@@ -140,11 +146,76 @@ cordis::Message encode_binary(const T &message,
     throw std::runtime_error("protobuf encoding size mismatch");
   return cordis::Message(std::move(bytes));
 }
-class Schema {
-  google::protobuf::DescriptorPool pool_{
-      google::protobuf::DescriptorPool::generated_pool()};
+// A portable file set must never resolve application types through whichever
+// generated plugins happen to be linked into this process.
+class FileSet {
+  using Pool = google::protobuf::DescriptorPool;
+  static void add_standard(Pool &pool,
+                           const google::protobuf::FileDescriptor *file) {
+    if (pool.FindFileByName(file->name()))
+      return;
+    for (int i = 0; i < file->dependency_count(); ++i)
+      add_standard(pool, file->dependency(i));
+    google::protobuf::FileDescriptorProto proto;
+    file->CopyTo(&proto);
+    if (!pool.BuildFile(proto))
+      throw std::runtime_error("invalid standard protobuf dependency");
+  }
+  static const Pool *standard() {
+    static const auto pool = [] {
+      using namespace google::protobuf;
+      auto result = std::make_unique<Pool>();
+      for (auto *file :
+           {FileDescriptorSet::descriptor()->file(),
+            Empty::descriptor()->file(),
+            google::protobuf::Value::descriptor()->file(),
+            Int64Value::descriptor()->file(), Api::descriptor()->file(),
+            Duration::descriptor()->file(), FieldMask::descriptor()->file(),
+            Timestamp::descriptor()->file()})
+        add_standard(*result, file);
+      return result;
+    }();
+    return pool.get();
+  }
+  Pool pool_{standard()};
   google::protobuf::DynamicMessageFactory factory_{&pool_};
-  const Message *prototype_{};
+
+public:
+  explicit FileSet(const std::string &encoded) {
+    constexpr std::size_t limit = 1024 * 1024;
+    std::string bytes;
+    if (encoded.size() > ((limit + 2) / 3) * 4 ||
+        !absl::Base64Unescape(encoded, &bytes) || bytes.size() > limit ||
+        absl::Base64Escape(bytes) != encoded)
+      throw std::runtime_error("invalid schema descriptor");
+    google::protobuf::FileDescriptorSet files;
+    if (!files.ParseFromString(bytes))
+      throw std::runtime_error("invalid schema descriptor");
+    for (const auto &file : files.file()) {
+      if (file.name().empty() || file.name().starts_with("google/protobuf/") ||
+          pool_.FindFileByName(file.name()))
+        throw std::runtime_error(
+            "missing, duplicate or reserved protobuf filename");
+      if (!pool_.BuildFile(file))
+        throw std::runtime_error("invalid schema dependency");
+    }
+  }
+  const Message *prototype(const std::string &name) {
+    if (name == "cordis.data.Lease" || name == "cordis.data.Child" ||
+        name.starts_with("cordis.schema.") ||
+        (name.starts_with("google.protobuf.") &&
+         std::ranges::find(contract::standard_data, name) ==
+             std::end(contract::standard_data)))
+      throw std::runtime_error("non-data message type");
+    const auto *descriptor = pool_.FindMessageTypeByName(name);
+    if (!descriptor)
+      throw std::runtime_error("unknown message type");
+    return factory_.GetPrototype(descriptor);
+  }
+};
+class Schema {
+  std::shared_ptr<FileSet> files_;
+  const Message *prototype_;
   mutable std::once_flag plan_ready_;
   mutable std::unique_ptr<const Plan> plan_;
   const Plan &plan() const {
@@ -155,32 +226,10 @@ class Schema {
   }
 
 public:
-  Schema(const std::string &name, const std::string &encoded) {
-    (void)google::protobuf::Empty::descriptor();
-    (void)google::protobuf::Value::descriptor();
-    (void)google::protobuf::Int64Value::descriptor();
-    (void)cordis::data::Unit::descriptor();
-    std::string bytes;
-    if (encoded.size() > 1398104 || !absl::Base64Unescape(encoded, &bytes) ||
-        absl::Base64Escape(bytes) != encoded)
-      throw std::runtime_error("invalid schema descriptor");
-    google::protobuf::FileDescriptorSet files;
-    if (!files.ParseFromString(bytes))
-      throw std::runtime_error("invalid schema descriptor");
-    for (const auto &file : files.file()) {
-      if (pool_.FindFileByName(file.name()))
-        continue;
-      if (!pool_.BuildFile(file))
-        throw std::runtime_error("invalid schema dependency");
-    }
-    const auto *descriptor = pool_.FindMessageTypeByName(name);
-    if (descriptor && (descriptor->full_name() == "cordis.data.Lease" ||
-                       descriptor->full_name() == "cordis.data.Child"))
-      throw std::runtime_error("resource capabilities are not data");
-    if (!descriptor)
-      throw std::runtime_error("unknown message type");
-    prototype_ = factory_.GetPrototype(descriptor);
-  }
+  Schema(const std::string &name, std::shared_ptr<FileSet> files)
+      : files_(std::move(files)), prototype_(files_->prototype(name)) {}
+  Schema(const std::string &name, const std::string &encoded)
+      : Schema(name, std::make_shared<FileSet>(encoded)) {}
   void check(const cordis::Message &value,
              Validation policy = Validation::Checked) const {
     if (policy == Validation::Audit)

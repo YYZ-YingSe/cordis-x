@@ -40,7 +40,7 @@ def messages(sources, inputs, language, output):
         protoc(["-I", sources, f"--{language}_out={output}", *options, *inputs], env=environment)
 
 
-def schema(sources, output, cpp_header=None):
+def schema(sources, output):
     # The official descriptor implementation retains custom option fields.
     from google.protobuf import descriptor_pb2
     with tempfile.TemporaryDirectory() as directory:
@@ -52,7 +52,19 @@ def schema(sources, output, cpp_header=None):
             if not file.name.startswith("google/protobuf/"):
                 compact.file.add().CopyFrom(file)
         encoded = base64.b64encode(compact.SerializeToString()).decode()
-    write(output, encoded + "\n")
-    if cpp_header:
-        write(cpp_header, "// @generated\n#pragma once\nnamespace cordis::contract {\n"
-              "inline constexpr const char* runtime_schema = " + json.dumps(encoded) + ";\n}\n")
+    # Only direct standard imports of runtime.proto provide business roots.
+    # Transitive imports such as descriptor.proto supply metadata only.
+    by_name = {file.name: file for file in files.file}
+    roots = {name: [f"{by_name[name].package}.{message.name}"
+                    for message in by_name[name].message_type]
+             for name in by_name["runtime.proto"].dependency if name.startswith("google/protobuf/")}
+    write(output / "resources/schema.base64", encoded + "\n")
+    write(output / "resources/standard_data.rs", "// @generated\n&[\n" +
+          "".join(f'    ("{name}", &{json.dumps(messages)}),\n' for name, messages in roots.items()) +
+          "]\n")
+    write(output / "cpp/cordis/runtime_schema.hpp",
+          "// @generated\n#pragma once\n#include <string_view>\nnamespace cordis::contract {\n"
+          "inline constexpr const char* runtime_schema = " + json.dumps(encoded) + ";\n"
+          "inline constexpr std::string_view standard_data[] = {\n" +
+          "".join(f'    "{name}",\n' for names in roots.values() for name in names) + "};\n}\n")
+    return encoded, roots

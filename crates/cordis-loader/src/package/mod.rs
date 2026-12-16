@@ -60,13 +60,12 @@ impl Default for PackageOptions {
 }
 impl PackageOptions {
     pub fn verify(&self, artifact: &ArtifactRef) -> Result<()> {
-        VerifiedPackage::read(artifact, self).map(|_| ())
+        VerifiedPackage::read(artifact, self, |_, _| Ok(())).map(|_| ())
     }
 }
 
-/// Build tooling creates this manifest from explicit files; runtime never guesses
-/// an import closure from the filesystem. The builder must also inspect native
-/// imports and classify every external against its independently chosen policy.
+/// Build tooling supplies explicit members and a host identity resolver.
+/// Import discovery and hashing share a single bounded buffer per member.
 impl PackageManifest {
     pub fn write(&self, root: &Path) -> Result<ArtifactRef> {
         let bytes = serde_json::to_vec_pretty(self).map_err(err)?;
@@ -74,16 +73,22 @@ impl PackageManifest {
         fs::write(&path, &bytes).map_err(err)?;
         Ok(ArtifactRef::from_bytes(path_string(&path)?, &bytes))
     }
+    /// Inspect and hash each member from one bounded read. An unspecified kind
+    /// requests native image detection. Data must always be declared explicitly.
+    /// The producer identifies only external imports after private linking. A
+    /// missing identity rejects the package. Deployment checks its own policy.
     pub fn from_files(
         root: &Path,
         entry: String,
-        files: Vec<(String, FileKind)>,
-        options: &PackageOptions,
+        files: Vec<(String, impl Into<Option<FileKind>>)>,
+        max_files: usize,
+        max_bytes: usize,
+        identify: impl Fn(&str) -> Option<String>,
     ) -> Result<Self> {
-        if files.len() > options.max_files {
+        if files.len() > max_files {
             return Err(err("oversized package file list"));
         }
-        let mut remaining = options.max_bytes;
+        let mut remaining = max_bytes;
         let mut members = Vec::new();
         let mut imports = BTreeSet::new();
         let mut private = BTreeSet::new();
@@ -94,13 +99,20 @@ impl PackageManifest {
             remaining = remaining
                 .checked_sub(bytes.len())
                 .ok_or_else(|| err("package exceeds byte limit"))?;
-            if kind != FileKind::Data {
-                let image = NativeImage::parse(&bytes)?;
-                imports.extend(image.imports);
-                if kind == FileKind::Library {
-                    private.insert(path.rsplit('/').next().unwrap().to_ascii_lowercase());
+            let kind = match kind.into() {
+                Some(FileKind::Data) => FileKind::Data,
+                expected => {
+                    let image = NativeImage::parse(&bytes)?;
+                    if expected.is_some_and(|kind| kind != image.kind) {
+                        return Err(err(format!("native kind differs from declaration: {path}")));
+                    }
+                    imports.extend(image.imports);
+                    if image.kind == FileKind::Library {
+                        private.insert(path.rsplit('/').next().unwrap().to_ascii_lowercase());
+                    }
+                    image.kind
                 }
-            }
+            };
             members.push(PackageFile {
                 path,
                 sha256: digest(&bytes),
@@ -113,11 +125,10 @@ impl PackageManifest {
             if private.contains(&native::private_name(&import).to_ascii_lowercase()) {
                 continue;
             }
-            let identity = options
-                .host_dependencies
-                .get(&import)
+            let identity = identify(&import)
+                .filter(|identity| !identity.is_empty())
                 .ok_or_else(|| err(format!("undeclared host dependency: {import}")))?;
-            external.insert(import, identity.clone());
+            external.insert(import, identity);
         }
         Ok(Self {
             target: HOST_TARGET.into(),
@@ -130,11 +141,14 @@ impl PackageManifest {
 
 struct VerifiedPackage {
     manifest: PackageManifest,
-    files: Vec<Vec<u8>>,
     images: BTreeMap<String, NativeImage>,
 }
 impl VerifiedPackage {
-    fn read(reference: &ArtifactRef, options: &PackageOptions) -> Result<Self> {
+    fn read(
+        reference: &ArtifactRef,
+        options: &PackageOptions,
+        mut accept: impl FnMut(&PackageFile, &[u8]) -> Result<()>,
+    ) -> Result<Self> {
         if options.max_bytes == 0 {
             return Err(err("package byte limit must be positive"));
         }
@@ -190,7 +204,6 @@ impl VerifiedPackage {
             .unwrap_or(Path::new("."));
         let root = fs::canonicalize(source).map_err(err)?;
         let mut total = 0usize;
-        let mut files = Vec::new();
         let mut images = BTreeMap::new();
         for file in &manifest.files {
             // Reject symlinks in every component; no source symlink is copied into
@@ -235,14 +248,12 @@ impl VerifiedPackage {
                 }
                 images.insert(file.path.clone(), image);
             }
-            files.push(bytes);
+            // Verification alone retains no body. Preparation consumes these
+            // exact verified bytes before reading the next member.
+            accept(file, &bytes)?;
         }
         native::verify_links(&manifest, &images)?;
-        Ok(Self {
-            manifest,
-            files,
-            images,
-        })
+        Ok(Self { manifest, images })
     }
 }
 
@@ -258,7 +269,6 @@ struct PackageStorage {
 }
 impl PreparedPackage {
     pub fn prepare(reference: &ArtifactRef, options: &PackageOptions) -> Result<Self> {
-        let verified = VerifiedPackage::read(reference, options)?;
         fs::create_dir_all(&options.staging_dir).map_err(err)?;
         let staging = fs::canonicalize(&options.staging_dir).map_err(err)?;
         let mut builder = tempfile::Builder::new();
@@ -269,13 +279,10 @@ impl PreparedPackage {
             builder.permissions(fs::Permissions::from_mode(0o700));
         }
         let root = builder.tempdir_in(staging).map_err(err)?;
-        let storage = PackageStorage {
-            root,
-            manifest: verified.manifest,
-            native_images: verified.images,
-        };
-        for (member, bytes) in storage.manifest.files.iter().zip(&verified.files) {
-            let path = storage.root.path().join(&member.path);
+        // Only the unpublished private directory owns staged members. A later
+        // failure (including link validation) drops it and every partial file.
+        let verified = VerifiedPackage::read(reference, options, |member, bytes| {
+            let path = root.path().join(&member.path);
             fs::create_dir_all(path.parent().unwrap()).map_err(err)?;
             let mut file = fs::OpenOptions::new()
                 .write(true)
@@ -297,8 +304,13 @@ impl PreparedPackage {
             #[cfg(not(unix))]
             permissions.set_readonly(true);
             file.set_permissions(permissions).map_err(err)?;
-        }
-        Ok(Self(Arc::new(storage)))
+            Ok(())
+        })?;
+        Ok(Self(Arc::new(PackageStorage {
+            root,
+            manifest: verified.manifest,
+            native_images: verified.images,
+        })))
     }
     pub fn entry(&self) -> PathBuf {
         self.0.root.path().join(&self.0.manifest.entry)

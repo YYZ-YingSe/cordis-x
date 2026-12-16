@@ -37,6 +37,11 @@ fn file_reads_are_bounded_and_verify_the_bytes_actually_read() {
     let path = std::env::temp_dir().join(format!("cordis-artifact-{}.bin", std::process::id()));
     std::fs::write(&path, b"abc").unwrap();
     let artifact = ArtifactRef::from_file(&path, 3).unwrap();
+    assert!(ArtifactRef::from_file(&path, 2).is_err());
+    assert_eq!(
+        artifact.sha256,
+        ArtifactRef::from_bytes("memory:abc", b"abc").sha256
+    );
     assert_eq!(artifact.read_file(3).unwrap(), b"abc");
     assert!(artifact.read_file(2).is_err());
     assert!(ArtifactRef::from_file(&path, 0).is_err());

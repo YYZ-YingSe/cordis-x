@@ -5,8 +5,14 @@ import type { Validation } from './validation.ts';
 /** Standard protobuf messages plus bounded Cordis business validation. */
 import { fromBinary, fromJson, toJson, toBinary, createFileRegistry, getOption, hasOption, ScalarType, type DescMessage, type DescFile, type DescExtension, type AnyDesc, type Message, type MessageShape, type DescField, type DescOneof } from '@bufbuild/protobuf';
 import * as wkt from '@bufbuild/protobuf/wkt';
+import { standardData } from '#cordis-generated/schema';
 const { FileDescriptorSetSchema } = wkt;
 const standardFiles = new Map(Object.values(wkt).filter((v): v is DescFile => typeof v === 'object' && v !== null && 'kind' in v && v.kind === 'file').map(f => [f.proto.name, f]));
+const standardRoots = new Map<string, DescMessage>();
+for (const [file, names] of Object.entries(standardData)) {
+    const messages = standardFiles.get(file)!.messages;
+    for (const name of names) standardRoots.set(name, messages.find(message => message.typeName === name)!);
+}
 import { reflect, isReflectMessage, type ReflectMessage, type ReflectList, type ReflectMap } from '@bufbuild/protobuf/reflect';
 import type { MessageContract } from './contract.ts';
 import type { Value } from './value.ts';
@@ -15,6 +21,7 @@ const resolved = new WeakMap<MessageContract, {
     name: string;
     descriptor: string;
     message: DescMessage;
+    registry: FileRegistry;
 }>();
 const extensions = new WeakMap<DescFile, Map<string, DescExtension>>();
 function extension(file: DescFile, name: string): DescExtension | undefined {
@@ -86,41 +93,62 @@ function messagePlan(root: DescMessage): readonly MessagePlan[] {
     return nodes;
 }
 function fileRegistry(descriptor: string) {
-    if (descriptor.length > 1398104)
+    if (descriptor.length > Math.ceil(MAX_DESCRIPTOR_BYTES / 3) * 4)
         throw new Error('schema byte limit exceeded');
     const bytes = decodeBase64(descriptor);
     if (bytes.length > MAX_DESCRIPTOR_BYTES || encodeBase64(bytes) !== descriptor)
         throw new Error('invalid schema descriptor');
     const files = fromBinary(FileDescriptorSetSchema, bytes).file;
-    let registry = createFileRegistry();
+    const dependencies = new Map<string, DescFile>();
+    const groups: ReturnType<typeof createFileRegistry>[] = [];
+    const chunks: ReturnType<typeof createFileRegistry>[] = [];
     for (const file of files) {
-        const next = createFileRegistry(file, name => registry.getFile(name) ?? standardFiles.get(name));
-        registry = createFileRegistry(registry, next);
+        if (!file.name || file.name.startsWith('google/protobuf/') || dependencies.has(file.name))
+            throw new Error('missing, duplicate or reserved protobuf filename');
+        const next = createFileRegistry(file, name => dependencies.get(name) ?? standardFiles.get(name));
+        for (const resolved of next.files) {
+            if (resolved.proto.name === file.name) dependencies.set(file.name, resolved);
+        }
+        groups.push(next);
+        // Bound the argument list even for descriptors with many tiny files.
+        if (groups.length === 4096) {
+            chunks.push(createFileRegistry(...groups));
+            groups.length = 0;
+        }
     }
+    if (!chunks.length) return createFileRegistry(...groups);
+    return createFileRegistry(...chunks, ...groups);
+}
+// Interface objects and their validation policies have independent lifetimes.
+// Keep the decoded registry alive through its contracts, never through this index.
+type FileRegistry = ReturnType<typeof fileRegistry>;
+const registries = new Map<string, WeakRef<FileRegistry>>();
+const retired = new FinalizationRegistry<{ key: string; entry: WeakRef<FileRegistry> }>(({ key, entry }) => {
+    // A reload may have installed a new registry before this callback ran.
+    if (registries.get(key) === entry) registries.delete(key);
+});
+
+function sharedRegistry(key: string): FileRegistry {
+    const live = registries.get(key)?.deref();
+    if (live) return live;
+    const registry = fileRegistry(key);
+    const entry = new WeakRef(registry);
+    registries.set(key, entry);
+    retired.register(registry, { key, entry });
     return registry;
 }
-// The file map lives only for one interface preparation. Distinct messages
-// in the same file set still resolve their own fully qualified names.
-export function interfaceResolver() {
-    const files = new Map<string, ReturnType<typeof fileRegistry>>();
-    return (contract: MessageContract) => resolve(contract, files);
-}
+
 export function messageType(contract: MessageContract): DescMessage {
-    return resolve(contract);
-}
-function resolve(contract: MessageContract, files?: Map<string, ReturnType<typeof fileRegistry>>): DescMessage {
     const cached = resolved.get(contract);
     if (cached?.name === contract.message && cached.descriptor === contract.descriptor)
         return cached.message;
-    let registry = files?.get(contract.descriptor);
-    if (!registry) {
-        registry = fileRegistry(contract.descriptor);
-        files?.set(contract.descriptor, registry);
-    }
-    const message = registry.getMessage(contract.message);
-    if (!message || ['cordis.data.Lease', 'cordis.data.Child'].includes(message.typeName))
+    const registry = sharedRegistry(contract.descriptor);
+    const message = contract.message.startsWith('google.protobuf.')
+        ? standardRoots.get(contract.message) : registry.getMessage(contract.message);
+    if (!message || message.typeName.startsWith('cordis.schema.') ||
+        ['cordis.data.Lease', 'cordis.data.Child'].includes(message.typeName))
         throw new Error('unknown or non-data message type');
-    resolved.set(contract, { name: contract.message, descriptor: contract.descriptor, message });
+    resolved.set(contract, { name: contract.message, descriptor: contract.descriptor, message, registry });
     return message;
 }
 export function validateMessage<Desc extends DescMessage>(schema: Desc, value: MessageShape<Desc>, policy: Validation = 'audit', decoded = false): void {

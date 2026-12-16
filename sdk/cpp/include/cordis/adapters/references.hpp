@@ -15,17 +15,17 @@ inline Async<session::Payload> reference_call(std::shared_ptr<Resource> object,
     co_return session::Payload(nullptr);
   }
   const auto method = args.control.at("method").get<std::string>();
-  const auto &signature = contract::operation(descriptor->schema.at("methods"), method);
+  const auto &signature =
+      contract::operation(descriptor->schema.at("methods"), method);
   auto input = args.one();
   if (!object->typed_dispatch())
-    contract::check_value(signature.at("args"), input, "args",
-                          ctx.validation());
+    descriptor->check(signature.at("args"), input, "args", ctx.validation());
   auto output = co_await typed::checked(signature.at("errors"), [&] {
     return object->invoke(ctx, method, std::move(input));
   });
   if (!object->typed_dispatch())
-    contract::check_value(signature.at("result"), output, "result",
-                          ctx.validation());
+    descriptor->check(signature.at("result"), output, "result",
+                      ctx.validation());
   co_return session::Payload(nullptr, std::move(output));
 }
 template <class Backend>

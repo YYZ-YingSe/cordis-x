@@ -1,5 +1,5 @@
 //! Manifest builder for an explicit installed native package directory.
-use cordis_loader::package::{FileKind, NativeImage, PackageManifest, PackageOptions};
+use cordis_loader::package::{PackageManifest, PackageOptions};
 use std::path::PathBuf;
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mut args = std::env::args().skip(1);
@@ -33,13 +33,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if !member.file_type()?.is_file() {
             return Err(format!("not a regular package member: {name}").into());
         }
-        let image = NativeImage::parse(&std::fs::read(member.path())?)?;
-        if name == entry && !matches!(image.kind, FileKind::Library | FileKind::Executable) {
-            return Err("invalid native entry".into());
-        }
-        files.push((name, image.kind));
+        files.push((name, None));
     }
-    let manifest = PackageManifest::from_files(&root, entry, files, &policy)?;
+    let manifest = PackageManifest::from_files(
+        &root,
+        entry,
+        files,
+        policy.max_files,
+        policy.max_bytes,
+        |name| policy.host_dependencies.get(name).cloned(),
+    )?;
     let reference = manifest.write(&root)?;
     policy.verify(&reference)?;
     println!("{}", serde_json::to_string_pretty(&reference)?);

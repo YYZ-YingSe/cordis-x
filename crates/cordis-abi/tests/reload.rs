@@ -62,11 +62,14 @@ impl Files {
             std::fs::copy(source, root.join(&name)).unwrap();
             members.push((name, FileKind::Library));
         }
+        let policy = &self.options().package;
         PackageManifest::from_files(
             &root,
             members[0].0.clone(),
             members,
-            &self.options().package,
+            policy.max_files,
+            policy.max_bytes,
+            |import| policy.host_dependencies.get(import).cloned(),
         )
         .unwrap()
         .write(&root)

@@ -2,7 +2,9 @@
 //! Binary encodings are not canonical: correctness is stated on decoded values.
 mod audit;
 mod plan;
+mod schema;
 pub use audit::audit_binary;
+use schema::{Schema, Scope};
 
 use crate::depth::check_depth;
 use base64::{Engine, engine::general_purpose::STANDARD};
@@ -12,8 +14,8 @@ use prost_reflect::{
 };
 use serde::{Deserialize, Serialize};
 use std::{
-    collections::{BTreeMap, BTreeSet},
-    sync::{Arc, Mutex, OnceLock, Weak},
+    collections::BTreeSet,
+    sync::{Arc, OnceLock},
 };
 
 pub use crate::depth::MAX_DEPTH;
@@ -23,9 +25,10 @@ pub const MAX_DESCRIPTOR_BYTES: usize = 1024 * 1024;
 #[serde(deny_unknown_fields)]
 pub struct MessageContract {
     message: Arc<str>,
-    descriptor: Arc<str>,
+    #[serde(with = "schema")]
+    descriptor: Arc<Schema>,
     #[serde(skip)]
-    resolved: Arc<OnceLock<Result<ResolvedMessage, String>>>,
+    resolved: Arc<OnceLock<Result<Arc<ResolvedMessage>, String>>>,
     // Local binding policy, never deserialized from a peer's descriptor.
     #[serde(skip, default = "crate::Validation::contract")]
     validation: crate::Validation,
@@ -34,32 +37,29 @@ pub struct MessageContract {
 struct ResolvedMessage {
     message: MessageDescriptor,
     plan: OnceLock<plan::Plan>,
-    // Keep the shared schema alive as long as any contract uses it. Weak cache
-    // entries must not retain schemas after a component generation is gone.
-    _pool: Arc<DescriptorPool>,
+    // Keep the physical pool alive independently of its original contract.
+    _owner: Arc<Schema>,
 }
-fn schema(encoded: &str) -> Result<Arc<DescriptorPool>, String> {
-    static POOLS: OnceLock<Mutex<BTreeMap<String, Weak<DescriptorPool>>>> = OnceLock::new();
-    let mut pools = POOLS
-        .get_or_init(Default::default)
-        .lock()
-        .map_err(|e| e.to_string())?;
-    if let Some(pool) = pools.get(encoded).and_then(Weak::upgrade) {
-        return Ok(pool);
+
+pub(crate) fn prepare_messages(
+    messages: &mut [(&MessageContract, String)],
+) -> Result<(), crate::Difference> {
+    messages.sort_unstable_by_key(|(shape, _)| std::cmp::Reverse(shape.descriptor().len()));
+    let mut scope = Scope::default();
+    for (shape, path) in messages {
+        shape
+            .resolve_in(&mut scope)
+            .map_err(|error| crate::Difference {
+                path: path.clone(),
+                message: error,
+            })?;
     }
-    let bytes = decode_bytes(encoded)?;
-    let mut pool = DescriptorPool::global();
-    pool.decode_file_descriptor_set(bytes.as_slice())
-        .map_err(|e| e.to_string())?;
-    check_schema(&pool)?;
-    let pool = Arc::new(pool);
-    pools.retain(|_, value| value.strong_count() != 0);
-    pools.insert(encoded.to_owned(), Arc::downgrade(&pool));
-    Ok(pool)
+    Ok(())
 }
+
 impl PartialEq for MessageContract {
     fn eq(&self, other: &Self) -> bool {
-        self.message == other.message && self.descriptor == other.descriptor
+        self.message == other.message && Arc::ptr_eq(&self.descriptor, &other.descriptor)
     }
 }
 impl Eq for MessageContract {}
@@ -67,7 +67,7 @@ impl MessageContract {
     pub fn new(message: impl Into<String>, descriptor: &[u8]) -> Result<Self, String> {
         Ok(Self {
             message: message.into().into(),
-            descriptor: STANDARD.encode(compact_descriptor(descriptor)?).into(),
+            descriptor: Schema::intern(&STANDARD.encode(compact_descriptor(descriptor)?)),
             resolved: Default::default(),
             validation: crate::Validation::Contract,
         })
@@ -78,7 +78,7 @@ impl MessageContract {
     pub fn standard(name: &str) -> Self {
         Self {
             message: name.into(),
-            descriptor: include_str!(env!("CORDIS_RUNTIME_SCHEMA")).trim().into(),
+            descriptor: Schema::intern(include_str!(env!("CORDIS_RUNTIME_SCHEMA")).trim()),
             resolved: Default::default(),
             validation: crate::Validation::Contract,
         }
@@ -111,10 +111,12 @@ impl MessageContract {
         self.validate(&message, self.validation)?;
         Ok(message)
     }
-    /// Full schemas are interned at resolution. Live bindings compare pool
-    /// identity plus the message index, without rescanning descriptor text.
+    /// Physical pool membership is not contract identity. Compare interned
+    /// sources and names without scanning descriptor text on each delivery.
     pub fn same_message(&self, other: &Self) -> Result<bool, String> {
-        Ok(self.resolve()? == other.resolve()?)
+        self.resolved()?;
+        other.resolved()?;
+        Ok(self == other)
     }
     pub fn validation(&self) -> crate::Validation {
         self.validation
@@ -137,7 +139,7 @@ impl MessageContract {
         &self.message
     }
     pub fn descriptor(&self) -> &str {
-        &self.descriptor
+        self.descriptor.encoded()
     }
     pub fn resolve(&self) -> Result<&MessageDescriptor, String> {
         Ok(&self.resolved()?.message)
@@ -157,20 +159,12 @@ impl MessageContract {
             .validate(message, validation)
     }
     fn resolved(&self) -> Result<&ResolvedMessage, String> {
+        self.resolve_in(&mut Scope::default())
+    }
+    fn resolve_in(&self, scope: &mut Scope) -> Result<&ResolvedMessage, String> {
         self.resolved
-            .get_or_init(|| {
-                let pool = schema(&self.descriptor)?;
-                let message = pool
-                    .get_message_by_name(&self.message)
-                    .ok_or("unknown protobuf message")?;
-                data_message(&message)?;
-                Ok(ResolvedMessage {
-                    message,
-                    plan: OnceLock::new(),
-                    _pool: pool,
-                })
-            })
-            .as_ref()
+            .get_or_init(|| scope.resolve(&self.descriptor, &self.message))
+            .as_deref()
             .map_err(Clone::clone)
     }
 }
@@ -202,6 +196,8 @@ pub fn semantics(message: &MessageDescriptor) -> i32 {
         _ => 0,
     }
 }
+const STANDARD_DATA: &[(&str, &[&str])] = include!(env!("CORDIS_STANDARD_DATA"));
+
 fn data_message(message: &MessageDescriptor) -> Result<(), String> {
     let name = message.full_name();
     if matches!(name, "cordis.data.Lease" | "cordis.data.Child")
@@ -210,22 +206,9 @@ fn data_message(message: &MessageDescriptor) -> Result<(), String> {
         return Err("resource capabilities and schema metadata are not DTOs".into());
     }
     if name.starts_with("google.protobuf.")
-        && ![
-            "google.protobuf.Empty",
-            "google.protobuf.Value",
-            "google.protobuf.Struct",
-            "google.protobuf.ListValue",
-            "google.protobuf.DoubleValue",
-            "google.protobuf.FloatValue",
-            "google.protobuf.Int64Value",
-            "google.protobuf.UInt64Value",
-            "google.protobuf.Int32Value",
-            "google.protobuf.UInt32Value",
-            "google.protobuf.BoolValue",
-            "google.protobuf.StringValue",
-            "google.protobuf.BytesValue",
-        ]
-        .contains(&name)
+        && !STANDARD_DATA
+            .iter()
+            .any(|(_, messages)| messages.contains(&name))
     {
         return Err(format!("{name}: unsupported well-known data message"));
     }
@@ -536,6 +519,212 @@ fn json_precision(
 mod tests {
     use super::*;
     use serde_json::json;
+
+    use prost_reflect::prost_types::{DescriptorProto, FileDescriptorProto, FileDescriptorSet};
+
+    fn data_file(name: &str, package: &str) -> FileDescriptorProto {
+        FileDescriptorProto {
+            name: Some(format!("{package}/{name}.proto")),
+            package: Some(package.into()),
+            syntax: Some("proto3".into()),
+            message_type: vec![DescriptorProto {
+                name: Some(name.into()),
+                ..Default::default()
+            }],
+            ..Default::default()
+        }
+    }
+
+    fn shape(name: &str, files: Vec<FileDescriptorProto>) -> MessageContract {
+        MessageContract::new(name, &FileDescriptorSet { file: files }.encode_to_vec()).unwrap()
+    }
+
+    fn pair(
+        left: &MessageContract,
+        right: &MessageContract,
+    ) -> Result<crate::Descriptor, crate::Difference> {
+        let mut interface = crate::Interface::value_dispatch(false);
+        interface.methods =
+            crate::Dispatch::Dynamic(crate::Method::new(left.clone(), right.clone()));
+        crate::Descriptor::new(interface)
+    }
+
+    #[test]
+    fn concurrent_decoding_shares_source_root_and_plan_until_last_user_releases() {
+        let original = shape("shared.Record", vec![data_file("Record", "shared")]);
+        let json = serde_json::to_string(&original).unwrap();
+        let source = Arc::downgrade(&original.descriptor);
+        let copies = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let copy: MessageContract = serde_json::from_str(&json).unwrap();
+                        copy.with_validation(crate::Validation::Audit)
+                            .parse_binary(&[])
+                            .unwrap();
+                        copy
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|h| h.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let root = original.resolved().unwrap();
+        assert!(root.plan.get().is_some());
+        for copy in &copies {
+            assert!(std::ptr::eq(original.descriptor(), copy.descriptor()));
+            assert!(std::ptr::eq(root, copy.resolved().unwrap()));
+            assert_eq!(serde_json::to_string(copy).unwrap(), json);
+            assert_eq!(copy.validation(), crate::Validation::Contract);
+        }
+        drop((original, copies));
+        assert!(source.upgrade().is_none());
+        let fresh: MessageContract = serde_json::from_str(&json).unwrap();
+        assert_eq!(fresh.resolve().unwrap().full_name(), "shared.Record");
+    }
+
+    #[test]
+    fn malformed_source_is_rejected_at_resolution() {
+        let bad: MessageContract =
+            serde_json::from_str(r#"{"message":"test.Msg","descriptor":"!invalid!"}"#).unwrap();
+        assert!(bad.resolve().is_err());
+        assert!(bad.same_message(&bad).is_err());
+    }
+
+    #[test]
+    fn nested_sources_share_a_graph_but_keep_their_own_message_identity() {
+        let base = data_file("Base", "scoped");
+        let mut top = data_file("Top", "scoped");
+        top.dependency.push(base.name.clone().unwrap());
+        let closure = vec![base.clone(), top];
+        let narrow = shape("scoped.Base", vec![base.clone()]);
+        let wide = shape("scoped.Top", closure.clone());
+        let descriptor = pair(&narrow, &wide).unwrap();
+        assert_eq!(
+            narrow.resolve().unwrap().parent_pool(),
+            wide.resolve().unwrap().parent_pool()
+        );
+        let independent = shape("scoped.Base", vec![base.clone()]);
+        assert!(narrow.same_message(&independent).unwrap());
+        assert!(
+            independent
+                .resolve()
+                .unwrap()
+                .parent_pool()
+                .get_message_by_name("scoped.Top")
+                .is_none()
+        );
+        assert!(!narrow.same_message(&shape("scoped.Base", closure)).unwrap());
+        assert!(pair(&shape("scoped.Top", vec![base]), &wide).is_err());
+        let owner = Arc::downgrade(&wide.descriptor);
+        drop((descriptor, wide));
+        assert!(owner.upgrade().is_some());
+        drop(narrow);
+        assert!(owner.upgrade().is_none());
+    }
+
+    #[test]
+    fn a_sibling_cannot_supply_an_undeclared_root_or_a_missing_import() {
+        let a = data_file("A", "declared");
+        let mut b = data_file("B", "declared");
+        b.dependency.push(a.name.clone().unwrap());
+        let wide = shape("declared.B", vec![a.clone(), b.clone()]);
+        assert!(pair(&shape("declared.B", vec![a]), &wide).is_err());
+        assert!(pair(&wide, &shape("declared.B", vec![b])).is_err());
+    }
+
+    #[test]
+    fn same_filename_and_type_with_different_bytes_never_share() {
+        let a = data_file("A", "versions");
+        let mut changed = a.clone();
+        changed.message_type.push(DescriptorProto {
+            name: Some("Extra".into()),
+            ..Default::default()
+        });
+        let left = shape("versions.A", vec![a]);
+        let right = shape("versions.A", vec![changed, data_file("B", "versions")]);
+        pair(&left, &right).unwrap();
+        assert!(!left.same_message(&right).unwrap());
+        assert!(
+            left.resolve()
+                .unwrap()
+                .parent_pool()
+                .get_message_by_name("versions.Extra")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn portable_files_are_unique_ordered_and_cannot_supply_standard_definitions() {
+        let base = data_file("Base", "demo");
+        let mut child = data_file("Child", "demo");
+        child.dependency.push(base.name.clone().unwrap());
+        child
+            .dependency
+            .push("google/protobuf/timestamp.proto".into());
+        let files = vec![base.clone(), child.clone()];
+        shape("demo.Child", files.clone()).resolve().unwrap();
+        assert!(shape("google.protobuf.Timestamp", files).resolve().is_err());
+        assert!(
+            shape("demo.Child", vec![child, base.clone()])
+                .resolve()
+                .is_err()
+        );
+        let mut other = base.clone();
+        for name in ["Base", "Replacement"] {
+            other.message_type[0].name = Some(name.into());
+            assert!(
+                shape("demo.Base", vec![base.clone(), other.clone()])
+                    .resolve()
+                    .is_err()
+            );
+        }
+        other.name = Some("google/protobuf/own.proto".into());
+        let wire = FileDescriptorSet { file: vec![other] }.encode_to_vec();
+        let portable: MessageContract = serde_json::from_value(serde_json::json!({
+            "message": "google.protobuf.Value", "descriptor": STANDARD.encode(wire)
+        }))
+        .unwrap();
+        assert!(portable.resolve().is_err());
+        for size in MAX_DESCRIPTOR_BYTES - 1..=MAX_DESCRIPTOR_BYTES + 2 {
+            assert_eq!(
+                decode_bytes(&STANDARD.encode(vec![0; size])).is_ok(),
+                size <= MAX_DESCRIPTOR_BYTES
+            );
+        }
+    }
+
+    #[test]
+    fn standard_data_roots_work_without_importing_unrelated_metadata() {
+        for (_, names) in STANDARD_DATA {
+            for name in *names {
+                let contract = shape(name, vec![]);
+                let pool = contract.resolve().unwrap().parent_pool();
+                assert!(
+                    pool.get_file_by_name("google/protobuf/descriptor.proto")
+                        .is_none()
+                );
+            }
+        }
+        assert!(
+            shape("google.protobuf.FileOptions", vec![])
+                .resolve()
+                .is_err()
+        );
+        let mut base = data_file("UsesOptions", "imports");
+        base.dependency
+            .push("google/protobuf/descriptor.proto".into());
+        let root = shape("imports.UsesOptions", vec![base]);
+        assert!(
+            root.resolve()
+                .unwrap()
+                .parent_pool()
+                .get_file_by_name("google/protobuf/descriptor.proto")
+                .is_some()
+        );
+    }
 
     #[test]
     fn business_strings_have_no_implicit_byte_quota() {

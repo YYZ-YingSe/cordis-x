@@ -167,7 +167,7 @@ class Host {
     }
   };
   Service &service;
-  const Json descriptor;
+  const cordis::contract::Prepared descriptor;
   std::mutex state_mutex;
   corral::Event drained;
   std::string session;
@@ -253,12 +253,13 @@ class Host {
       throw Refusal("invalid_argument", "invalid resource ownership grant");
     if (command == "resource_acquire") {
       const auto kind = payload.at("kind").get<std::string>();
+      const Json *factory;
       try {
+        factory = &cordis::contract::operation(
+            descriptor.schema.at("resources"), kind);
         if (!service.typed_dispatch())
-          cordis::contract::check_value(
-              cordis::contract::operation(descriptor.at("resources"), kind)
-                  .at("args"),
-              input.one(), "resources." + kind + ".args", ctx.validation());
+          descriptor.check(factory->at("args"), input.one(),
+                           "resources." + kind + ".args", ctx.validation());
       } catch (const std::exception &e) {
         throw Refusal("invalid_argument", e.what());
       }
@@ -268,9 +269,8 @@ class Host {
       entry->kind = kind;
       {
         std::lock_guard lock(state_mutex);
-        sweep.collect(resources, [](const auto &item) {
-            return item.second->released();
-          });
+        sweep.collect(resources,
+                      [](const auto &item) { return item.second->released(); });
 
         if (next_resource == UINT64_MAX)
           throw Refusal("exhausted", "resource identity space exhausted");
@@ -278,10 +278,10 @@ class Host {
         resources.emplace(id, entry);
       }
       try {
-        entry->resource = (co_await checked_business(
-            cordis::contract::operation(descriptor.at("resources"), kind)
-                .at("errors"),
-            [&] { return service.acquire(kind, input.one(), ctx); }));
+        entry->resource =
+            (co_await checked_business(factory->at("errors"), [&] {
+              return service.acquire(kind, input.one(), ctx);
+            }));
         if (!entry->resource)
           throw std::runtime_error("acquire returned no resource");
       } catch (const RpcError &) {
@@ -308,26 +308,26 @@ class Host {
       co_return Json::object();
     }
     const auto method = payload.at("method").get<std::string>();
-    Json signature;
+    const Json *signature;
     try {
-      signature = cordis::contract::operation(
-          cordis::contract::operation(descriptor.at("resources"), entry->kind)
+      signature = &cordis::contract::operation(
+          cordis::contract::operation(descriptor.schema.at("resources"),
+                                      entry->kind)
               .at("methods"),
           method);
       if (!service.typed_dispatch())
-        cordis::contract::check_value(signature.at("args"), input.one(),
-                                      "resources." + entry->kind + "." +
-                                          method + ".args",
-                                      ctx.validation());
+        descriptor.check(signature->at("args"), input.one(),
+                         "resources." + entry->kind + "." + method + ".args",
+                         ctx.validation());
     } catch (const std::exception &e) {
       throw Refusal("invalid_argument", e.what());
     }
-    auto result = (co_await checked_business(signature.at("errors"), [&] {
+    auto result = (co_await checked_business(signature->at("errors"), [&] {
       return entry->invoke(method, input.one(), ctx);
     }));
     if (!service.typed_dispatch())
-      cordis::contract::check_value(signature.at("result"), result,
-                                    "resource result", ctx.validation());
+      descriptor.check(signature->at("result"), result, "resource result",
+                       ctx.validation());
     co_return Payload(result);
   }
 
@@ -392,7 +392,9 @@ class Host {
     const auto &payload = request.payload.control;
     if (command == "hello") {
       try {
-        cordis::contract::compare(descriptor, payload.at("interface"));
+        cordis::contract::difference(
+            descriptor.schema,
+            cordis::contract::normalize(payload.at("interface")), "interface");
         const auto declared = service.dependency_interfaces();
         if (!declared.is_object() ||
             declared.size() != service.dependencies().size() ||
@@ -510,7 +512,7 @@ class Host {
       events = std::make_shared<EventRegistry>(declared_events);
       events->capacity(layout.forward[6]);
       co_return Json{{"contract", service.contract()},
-                     {"interface", descriptor},
+                     {"interface", descriptor.schema},
                      {"dependency_interfaces", service.dependency_interfaces()},
                      {"dependencies", service.dependencies()},
                      {"composition", composition},
@@ -757,12 +759,11 @@ class Host {
           const Json *signature;
           try {
             signature = &cordis::contract::operation(
-                descriptor.at("methods"),
+                descriptor.schema.at("methods"),
                 payload.at("method").get<std::string>());
             if (!service.typed_dispatch())
-              cordis::contract::check_value(signature->at("args"),
-                                            request.payload.one(),
-                                            "method args", ctx.validation());
+              descriptor.check(signature->at("args"), request.payload.one(),
+                               "method args", ctx.validation());
           } catch (const std::exception &e) {
             throw Refusal("invalid_argument", e.what());
           }
@@ -772,8 +773,8 @@ class Host {
                                       request.payload.one(), ctx);
               }));
           if (!service.typed_dispatch())
-            cordis::contract::check_value(signature->at("result"), result,
-                                          "method result", ctx.validation());
+            descriptor.check(signature->at("result"), result, "method result",
+                             ctx.validation());
           co_return Payload(result);
         },
         [ctx] { return ctx.finish(); });
@@ -797,7 +798,7 @@ class Host {
 public:
   explicit Host(Service &service, bool enable_http = true)
       : service(service),
-        descriptor(cordis::contract::normalize(service.interface())),
+        descriptor(service.interface(), !service.typed_dispatch()),
         enable_http(enable_http) {}
   ~Host() { close(); }
   void stop(int status, bool discard_output = false) {

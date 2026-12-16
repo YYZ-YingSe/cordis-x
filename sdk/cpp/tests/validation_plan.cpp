@@ -14,6 +14,9 @@ template <class F> void rejects(F action) {
 }
 std::string schema(int minimum, int maximum) {
   google::protobuf::FileDescriptorSet files;
+  google::protobuf::DescriptorPool::generated_pool()
+      ->FindFileByName("cordis/options.proto")
+      ->CopyTo(files.add_file());
   auto *file = files.add_file();
   file->set_name("limits.proto");
   file->set_package("limits");

@@ -28,8 +28,15 @@ pub fn package(path: &Path) -> cordis_loader::ArtifactRef {
     let root = path.parent().unwrap();
     let name = path.file_name().unwrap().to_str().unwrap().to_owned();
     let policy = package_policy::example_policy(root.join("staged"));
-    PackageManifest::from_files(root, name.clone(), vec![(name, FileKind::Library)], &policy)
-        .unwrap()
-        .write(root)
-        .unwrap()
+    PackageManifest::from_files(
+        root,
+        name.clone(),
+        vec![(name, FileKind::Library)],
+        policy.max_files,
+        policy.max_bytes,
+        |import| policy.host_dependencies.get(import).cloned(),
+    )
+    .unwrap()
+    .write(root)
+    .unwrap()
 }

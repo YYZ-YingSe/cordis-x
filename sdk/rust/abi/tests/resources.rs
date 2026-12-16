@@ -358,11 +358,14 @@ async fn code_recovery(cpp: bool) {
         };
         let root = path.parent().unwrap();
         let name = path.file_name().unwrap().to_str().unwrap().to_owned();
+        let policy = &options.package;
         let artifact = cordis_loader::package::PackageManifest::from_files(
             root,
             name.clone(),
             vec![(name, cordis_loader::package::FileKind::Library)],
-            &options.package,
+            policy.max_files,
+            policy.max_bytes,
+            |import| policy.host_dependencies.get(import).cloned(),
         )
         .unwrap()
         .write(root)
