@@ -42,6 +42,26 @@ test('shared lists retain exact prefixes only for the opted-in reader', () => {
     assert.equal(first.name, 'one');
 });
 
+test('binary metadata stays local, preserves the frame type and invalidates its encoding on edit', () => {
+    const owner = {};
+    reuseReadonlyInputs(owner, EventSchema);
+    // A length-delimited unknown field models opaque binary metadata alongside the list.
+    const frame = (name: string) => Buffer.from([82, 2, 1, 2, ...batch(name)]);
+    const initial = frame('first');
+    const first = codec.decode(initial, 'contract', owner);
+    const second = frame('first');
+    const current = codec.decode(second, 'contract', owner);
+    assert.equal(items(current)[0], items(first)[0]);
+    assert.deepEqual(current, fromBinary(EventSchema, second));
+    const check = create(EventCheckSchema, { id: 'x', event: current });
+    const send = () => fromBinary(EventCheckSchema, protobuf(EventCheckSchema).encode(check)).event!;
+    assert.equal(send().$unknown![0].data.at(-1), 2);
+    current.$unknown![0].data[2] = 9;
+    assert.equal(send().$unknown![0].data.at(-1), 9);
+    assert.equal(first.$unknown![0].data.at(-1), 2);
+    assert.deepEqual(second, frame('first'));
+});
+
 test('standard decoder owns oneof replacement, repeated singular tags and malformed suffixes', () => {
     const owner = {};
     reuseReadonlyInputs(owner, EventSchema);

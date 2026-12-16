@@ -8,7 +8,9 @@ read-only server may call `typed.reuseReadonlyInputs(this, RequestSchema)`
 and call the returned release function on close. This permits reuse of a
 byte-identical prefix in a single-field wrapper with a repeated message
 marked `(cordis.schema.shared_list) = true`. Treat the entire input as
-immutable. The per-instance cache retains at most one request up to 1 MiB.
+immutable. Only byte-free list elements are shared across calls. Binary
+fields outside the list remain local and are compared before reusing an
+encoding. The per-instance cache retains at most one request up to 1 MiB.
 Only contract bindings participate. Checked and audit decode the complete
 input. Middleware receives its own editable message.
 
