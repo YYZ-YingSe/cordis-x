@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Interface preparation shares reflection indexes across compatible descriptor sets. Portable identity, root membership and extension visibility stay scoped to the original source. Native reflection pools can include other declarations from the same interface.
+  同一接口内兼容的描述集共享反射索引。可移植合同身份、根消息与扩展可见性仍由原始来源决定。原生反射池可包含同一接口的其他声明。
+
 - Typed middleware accepts a per-call default result via `run_with_default` in Rust and C++ or `runWithDefault` in TypeScript. Contract-mode terminals skip decoding unused inputs. Handlers and binding policies stay in effect.
   Rust 和 C++ 的 `run_with_default`、TypeScript 的 `runWithDefault` 支持为单次中间件调用指定固定结果。contract 模式下链末尾省去未使用的输入解码，处理方和绑定校验策略仍然生效。
 

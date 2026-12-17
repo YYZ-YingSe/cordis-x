@@ -44,11 +44,10 @@ struct ResolvedMessage {
 pub(crate) fn prepare_messages(
     messages: &mut [(&MessageContract, String)],
 ) -> Result<(), crate::Difference> {
-    messages.sort_unstable_by_key(|(shape, _)| std::cmp::Reverse(shape.descriptor().len()));
-    let mut scope = Scope::default();
+    let scope = Scope::prepare(messages);
     for (shape, path) in messages {
         shape
-            .resolve_in(&mut scope)
+            .resolve_in(&scope)
             .map_err(|error| crate::Difference {
                 path: path.clone(),
                 message: error,
@@ -159,9 +158,9 @@ impl MessageContract {
             .validate(message, validation)
     }
     fn resolved(&self) -> Result<&ResolvedMessage, String> {
-        self.resolve_in(&mut Scope::default())
+        self.resolve_in(&Scope::default())
     }
-    fn resolve_in(&self, scope: &mut Scope) -> Result<&ResolvedMessage, String> {
+    fn resolve_in(&self, scope: &Scope) -> Result<&ResolvedMessage, String> {
         self.resolved
             .get_or_init(|| scope.resolve(&self.descriptor, &self.message))
             .as_deref()
@@ -626,6 +625,37 @@ mod tests {
     }
 
     #[test]
+    fn overlapping_sources_share_indexes_without_changing_their_portable_scope() {
+        let base = data_file("Base", "siblings");
+        let member = |name: &str| {
+            let mut file = data_file(name, "siblings");
+            file.dependency.push(base.name.clone().unwrap());
+            shape(&format!("siblings.{name}"), vec![base.clone(), file])
+        };
+        let left = member("Left");
+        let right = member("Right");
+        let wire = serde_json::to_string(&left).unwrap();
+        let descriptor = pair(&left, &right).unwrap();
+        assert_eq!(
+            left.resolve().unwrap().parent_pool(),
+            right.resolve().unwrap().parent_pool()
+        );
+        assert_eq!(wire, serde_json::to_string(&left).unwrap());
+        let isolated: MessageContract = serde_json::from_str(&wire).unwrap();
+        assert!(
+            isolated
+                .resolve()
+                .unwrap()
+                .parent_pool()
+                .get_message_by_name("siblings.Right")
+                .is_none()
+        );
+        let index = Arc::downgrade(&left.resolved().unwrap()._owner);
+        drop((descriptor, left, right));
+        assert!(index.upgrade().is_none());
+    }
+
+    #[test]
     fn a_sibling_cannot_supply_an_undeclared_root_or_a_missing_import() {
         let a = data_file("A", "declared");
         let mut b = data_file("B", "declared");
@@ -633,6 +663,46 @@ mod tests {
         let wide = shape("declared.B", vec![a.clone(), b.clone()]);
         assert!(pair(&shape("declared.B", vec![a]), &wide).is_err());
         assert!(pair(&wide, &shape("declared.B", vec![b])).is_err());
+    }
+
+    #[test]
+    fn unrelated_extension_declarations_are_not_visible_to_siblings() {
+        use prost_reflect::prost_types::FieldDescriptorProto;
+        let make = |name: &str| {
+            let mut file = data_file(name, "options_scope");
+            file.dependency
+                .push("google/protobuf/descriptor.proto".into());
+            file
+        };
+        let mut options = make("Options");
+        options.extension.push(FieldDescriptorProto {
+            name: Some("custom".into()),
+            number: Some(55001),
+            extendee: Some(".google.protobuf.MessageOptions".into()),
+            label: Some(1),
+            r#type: Some(8),
+            ..Default::default()
+        });
+        let left = shape("options_scope.Options", vec![options]);
+        let right = shape("options_scope.Record", vec![make("Record")]);
+        pair(&left, &right).unwrap();
+        assert_eq!(
+            left.resolve()
+                .unwrap()
+                .parent_pool()
+                .all_extensions()
+                .count(),
+            1
+        );
+        assert_eq!(
+            right
+                .resolve()
+                .unwrap()
+                .parent_pool()
+                .all_extensions()
+                .count(),
+            0
+        );
     }
 
     #[test]

@@ -1,7 +1,7 @@
-//! Intern immutable sources, not bindings. An interface may use a file and its
-//! transitive dependencies as separate message contracts. Resolve the largest
-//! closures first so a subset need not build the same reflection graph again.
+//! File membership is local to a portable contract. During interface preparation
+//! compatible contracts can share a single immutable reflection index.
 use super::{DescriptorPool, Message, ResolvedMessage, check_schema, data_message, decode_bytes};
+use base64::Engine;
 use prost::bytes::Bytes;
 use serde::{Deserialize, Deserializer, Serializer};
 use std::{
@@ -36,7 +36,7 @@ pub(super) struct Schema {
 struct Graph {
     roots: Mutex<BTreeMap<Arc<str>, Weak<ResolvedMessage>>>,
     raw: Bytes,
-    files: BTreeMap<String, Bytes>,
+    files: BTreeMap<String, (usize, Bytes)>,
     imports: BTreeSet<String>,
     pool: OnceLock<Result<DescriptorPool, String>>,
 }
@@ -96,7 +96,7 @@ impl Graph {
         let set = FileSet::decode(raw.clone()).map_err(|e| e.to_string())?;
         let mut files = BTreeMap::new();
         let mut imports = BTreeSet::new();
-        for raw in set.files {
+        for (index, raw) in set.files.into_iter().enumerate() {
             let file = Imports::decode(raw.clone()).map_err(|e| e.to_string())?;
             if file.name.is_empty() || file.name.starts_with("google/protobuf/") {
                 return Err("missing or reserved protobuf filename".into());
@@ -110,7 +110,7 @@ impl Graph {
                     ));
                 }
             }
-            if files.insert(file.name, raw).is_some() {
+            if files.insert(file.name, (index, raw)).is_some() {
                 return Err("duplicate protobuf filename".into());
             }
         }
@@ -150,24 +150,6 @@ impl Graph {
     fn declares(&self, file: &str) -> bool {
         self.files.contains_key(file) || super::STANDARD_DATA.iter().any(|(name, _)| *name == file)
     }
-
-    fn covers(&self, source: &Self) -> bool {
-        // A different extension environment can reinterpret exactly the same
-        // bytes. Never borrow a pool that adds option or field declarations.
-        self.files.len() > source.files.len()
-            && !source.files.is_empty()
-            && source.imports.is_subset(&self.imports)
-            && source
-                .files
-                .iter()
-                .all(|(name, raw)| self.files.get(name) == Some(raw))
-            && self.pool.get().is_some_and(|result| {
-                result.as_ref().is_ok_and(|pool| {
-                    pool.all_extensions()
-                        .all(|ext| source.files.contains_key(ext.parent_file().name()))
-                })
-            })
-    }
 }
 
 fn import(pool: &mut DescriptorPool, standard: &DescriptorPool, name: &str) -> Result<(), String> {
@@ -184,34 +166,115 @@ fn import(pool: &mut DescriptorPool, standard: &DescriptorPool, name: &str) -> R
         .map_err(|e| e.to_string())
 }
 
-/// Candidates never escape the interface being prepared. The global interner
-/// stores only each source's own pool, never a projection from a sibling.
+/// Group only sources of this interface. Standalone resolution always selects
+/// the exact source. The weak source index can share an identical union between
+/// repeated preparations without keeping any interface alive.
 #[derive(Default)]
 pub(super) struct Scope {
-    owners: Vec<Arc<Schema>>,
+    owners: BTreeMap<Arc<str>, Arc<Schema>>,
 }
+
 impl Scope {
+    pub(super) fn prepare(messages: &[(&super::MessageContract, String)]) -> Self {
+        let mut groups = BTreeMap::<_, BTreeMap<_, _>>::new();
+        for (shape, _) in messages {
+            let source = &shape.descriptor;
+            // Resolve reports invalid inputs at the original method/path.
+            if shape.resolved.get().is_none()
+                && let Ok(graph) = source.graph()
+                && !graph.files.is_empty()
+            {
+                groups
+                    .entry(&graph.imports)
+                    .or_default()
+                    .insert(&source.key, source);
+            }
+        }
+        let mut scope = Self::default();
+        for group in groups.values() {
+            scope.partition(&group.values().copied().collect::<Vec<_>>());
+        }
+        scope
+    }
+
+    fn partition(&mut self, sources: &[&Arc<Schema>]) {
+        if sources.len() < 2 {
+            return;
+        }
+        if let Some(owner) = Self::combine(sources) {
+            for source in sources {
+                self.owners.insert(source.key.clone(), owner.clone());
+            }
+        } else {
+            // Legal contracts can have colliding types or exceed the limits
+            // together. Keep those namespaces separate. A singleton goes
+            // through the same source resolver and reports its own errors.
+            let (left, right) = sources.split_at(sources.len() / 2);
+            self.partition(left);
+            self.partition(right);
+        }
+    }
+
+    fn combine(sources: &[&Arc<Schema>]) -> Option<Arc<Schema>> {
+        let mut seen = BTreeMap::new();
+        let mut files = Vec::new();
+        let mut size = 0;
+        for source in sources {
+            let graph = source.graph().ok()?;
+            let mut additions = Vec::new();
+            for (name, (position, bytes)) in &graph.files {
+                if let Some(previous) = seen.insert(name, bytes) {
+                    if previous != bytes {
+                        return None;
+                    }
+                } else {
+                    size += bytes.len();
+                    if size > super::MAX_DESCRIPTOR_BYTES {
+                        return None;
+                    }
+                    additions.push((*position, bytes));
+                }
+            }
+            // Each source already passed its own dependency-order check.
+            additions.sort_unstable_by_key(|entry| entry.0);
+            files.extend(additions.into_iter().map(|(_, file)| file.clone()));
+        }
+        let owner = if let Some(source) = sources.iter().find(|s| {
+            s.graph()
+                .is_ok_and(|graph| graph.files.len() == files.len())
+        }) {
+            Arc::clone(source)
+        } else {
+            let union = FileSet { files };
+            if union.encoded_len() > super::MAX_DESCRIPTOR_BYTES {
+                return None;
+            }
+            Schema::intern(&super::STANDARD.encode(union.encode_to_vec()))
+        };
+        let pool = owner.graph().ok()?.pool().ok()?;
+        // New extensions can reinterpret unknown fields, even on identical
+        // messages. Every extension's defining file must occur in every source.
+        for ext in pool.all_extensions() {
+            let file = ext.parent_file();
+            if sources
+                .iter()
+                .any(|s| !s.graph().is_ok_and(|g| g.files.contains_key(file.name())))
+            {
+                return None;
+            }
+        }
+        Some(owner)
+    }
+
     pub(super) fn resolve(
-        &mut self,
+        &self,
         source: &Arc<Schema>,
         name: &Arc<str>,
     ) -> Result<Arc<ResolvedMessage>, String> {
         let graph = source.graph()?;
-        let mut owner = source;
-        if graph.pool.get().is_none() {
-            for candidate in &self.owners {
-                if candidate.graph()?.covers(graph) {
-                    owner = candidate;
-                    break;
-                }
-            }
-        }
-        let owner = owner.clone();
+        let owner = self.owners.get(&source.key).unwrap_or(source);
         let physical = owner.graph()?;
         let pool = physical.pool()?;
-        if !self.owners.iter().any(|item| Arc::ptr_eq(item, &owner)) {
-            self.owners.push(owner.clone());
-        }
         // Roots are scoped to their physical pool. Even a cached root must
         // belong to the caller's own portable file set.
         let mut roots = physical.roots.lock().map_err(|e| e.to_string())?;
