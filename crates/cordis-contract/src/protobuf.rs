@@ -113,9 +113,21 @@ impl MessageContract {
     /// Physical pool membership is not contract identity. Compare interned
     /// sources and names without scanning descriptor text on each delivery.
     pub fn same_message(&self, other: &Self) -> Result<bool, String> {
+        // An identical source and root have the same schema validity. Generated
+        // type witnesses need no separate pool when the bound side is resolved.
+        // Keep the witness independent so it cannot retain an interface graph.
+        if self == other {
+            let known = if other.resolved.get().is_some() {
+                other
+            } else {
+                self
+            };
+            known.resolved()?;
+            return Ok(true);
+        }
         self.resolved()?;
         other.resolved()?;
-        Ok(self == other)
+        Ok(false)
     }
     pub fn validation(&self) -> crate::Validation {
         self.validation
@@ -607,6 +619,8 @@ mod tests {
         );
         let independent = shape("scoped.Base", vec![base.clone()]);
         assert!(narrow.same_message(&independent).unwrap());
+        assert!(independent.same_message(&narrow).unwrap());
+        assert!(independent.resolved.get().is_none());
         assert!(
             independent
                 .resolve()
