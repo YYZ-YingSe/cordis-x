@@ -35,10 +35,9 @@ pub struct MessageContract {
 }
 #[derive(Debug)]
 struct ResolvedMessage {
-    message: MessageDescriptor,
+    message: OnceLock<Result<MessageDescriptor, String>>,
     plan: OnceLock<plan::Plan>,
-    // Keep the physical pool alive independently of its original contract.
-    _owner: Arc<Schema>,
+    owner: Arc<Schema>,
 }
 
 pub(crate) fn prepare_messages(
@@ -47,7 +46,7 @@ pub(crate) fn prepare_messages(
     let scope = Scope::prepare(messages);
     for (shape, path) in messages {
         shape
-            .resolve_in(&scope)
+            .resolve_in(&scope, false)
             .map_err(|error| crate::Difference {
                 path: path.clone(),
                 message: error,
@@ -149,7 +148,11 @@ impl MessageContract {
         self.descriptor.encoded()
     }
     pub fn resolve(&self) -> Result<&MessageDescriptor, String> {
-        Ok(&self.resolved()?.message)
+        let root = self.resolve_in(&Scope::default(), true)?;
+        root.message
+            .get_or_init(|| root.owner.reflect(&self.message))
+            .as_ref()
+            .map_err(Clone::clone)
     }
     fn validate(
         &self,
@@ -162,15 +165,15 @@ impl MessageContract {
         let resolved = self.resolved()?;
         resolved
             .plan
-            .get_or_init(|| plan::Plan::new(&resolved.message))
+            .get_or_init(|| plan::Plan::new(&message.descriptor()))
             .validate(message, validation)
     }
     fn resolved(&self) -> Result<&ResolvedMessage, String> {
-        self.resolve_in(&Scope::default())
+        self.resolve_in(&Scope::default(), false)
     }
-    fn resolve_in(&self, scope: &Scope) -> Result<&ResolvedMessage, String> {
+    fn resolve_in(&self, scope: &Scope, reflect: bool) -> Result<&ResolvedMessage, String> {
         self.resolved
-            .get_or_init(|| scope.resolve(&self.descriptor, &self.message))
+            .get_or_init(|| scope.resolve(&self.descriptor, &self.message, reflect))
             .as_deref()
             .map_err(Clone::clone)
     }
@@ -205,8 +208,7 @@ pub fn semantics(message: &MessageDescriptor) -> i32 {
 }
 const STANDARD_DATA: &[(&str, &[&str])] = include!(env!("CORDIS_STANDARD_DATA"));
 
-fn data_message(message: &MessageDescriptor) -> Result<(), String> {
-    let name = message.full_name();
+fn data_message(name: &str) -> Result<(), String> {
     if matches!(name, "cordis.data.Lease" | "cordis.data.Child")
         || name.starts_with("cordis.schema.")
     {
@@ -367,7 +369,7 @@ pub fn check_schema(pool: &DescriptorPool) -> Result<(), String> {
             if let Kind::Message(child) = field.kind()
                 && !child.is_map_entry()
             {
-                data_message(&child)?;
+                data_message(child.full_name())?;
             }
         }
     }
@@ -601,6 +603,39 @@ mod tests {
     }
 
     #[test]
+    fn admission_and_identity_release_reflection_until_dynamic_use() {
+        let files = vec![data_file("Value", "admission")];
+        let a = shape("admission.Value", files.clone());
+        let b = shape(".admission.Value", files.clone());
+        let _descriptor = pair(&a, &b).unwrap();
+        assert!(
+            a.same_message(&shape("admission.Value", files.clone()))
+                .unwrap()
+        );
+        assert!(!a.descriptor.has_pool());
+        assert!(pair(&a, &shape("admission.Missing", files)).is_err());
+        assert!(!a.descriptor.has_pool());
+        let value = b.parse_binary(&[]).unwrap();
+        assert!(a.descriptor.has_pool());
+        assert_eq!(&value.descriptor(), a.resolve().unwrap());
+        assert!(
+            b.with_validation(crate::Validation::Audit)
+                .parse_binary(&[8, 1])
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn invalid_schema_fails_at_admission_before_reflection() {
+        let mut invalid = data_file("Root", "invalid");
+        invalid.syntax = Some("proto2".into());
+        let contract = shape("invalid.Root", vec![invalid]);
+        assert!(pair(&contract, &contract).is_err());
+        assert!(!contract.descriptor.has_pool());
+        assert!(contract.resolve().is_err());
+    }
+
+    #[test]
     fn fresh_signatures_reuse_root_checks_without_holding_the_interface_pool() {
         let base = data_file("Base", "identity");
         let mut top = data_file("Top", "identity");
@@ -691,7 +726,7 @@ mod tests {
                 .get_message_by_name("siblings.Right")
                 .is_none()
         );
-        let index = Arc::downgrade(&left.resolved().unwrap()._owner);
+        let index = Arc::downgrade(&left.resolved().unwrap().owner);
         drop((descriptor, left, right));
         assert!(index.upgrade().is_none());
     }

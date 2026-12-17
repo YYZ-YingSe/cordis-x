@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Admission still checks the entire schema. Identity-only bindings retain a declaration index. Dynamic consumers share a reflection pool on first use.
+  准入时仍检查完整模式。仅核对类型身份的绑定保留声明索引。动态消费者首次使用时建立共享反射池。
+
 - Package creation and verification release each member's private anonymous buffer after use. Hashing, native inspection and staging still consume the same bytes.
   代码包创建和核验逐项释放私有匿名内存，摘要、原生依赖分析和暂存仍使用同一份内容。
 

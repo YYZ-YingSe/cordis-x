@@ -40,7 +40,34 @@ struct Graph {
     raw: Bytes,
     files: BTreeMap<String, (usize, Bytes)>,
     imports: BTreeSet<String>,
+    declarations: OnceLock<Result<Declarations, String>>,
     pool: OnceLock<Result<DescriptorPool, String>>,
+}
+
+/// Admission needs names, declaring files and extension visibility. Keep
+/// these facts independent of prost-reflect's dynamic type and option tables.
+#[derive(Debug)]
+struct Declarations {
+    files: Box<[Box<str>]>,
+    messages: BTreeMap<Box<str>, usize>,
+    extensions: BTreeSet<usize>,
+}
+
+impl Declarations {
+    fn inspect(pool: &DescriptorPool) -> Result<Self, String> {
+        check_schema(pool)?;
+        Ok(Self {
+            files: pool.files().map(|file| file.name().into()).collect(),
+            messages: pool
+                .all_messages()
+                .map(|m| (m.full_name().into(), m.parent_file().index()))
+                .collect(),
+            extensions: pool
+                .all_extensions()
+                .map(|ext| ext.parent_file().index())
+                .collect(),
+        })
+    }
 }
 
 impl Drop for Schema {
@@ -89,6 +116,22 @@ impl Schema {
         Ok(roots.contains_key(name))
     }
 
+    pub(super) fn reflect(&self, name: &str) -> Result<super::MessageDescriptor, String> {
+        let graph = self.graph()?;
+        graph
+            .pool
+            .get_or_init(|| graph.build())
+            .as_ref()
+            .map_err(Clone::clone)?
+            .get_message_by_name(name)
+            .ok_or_else(|| "unknown protobuf message".into())
+    }
+
+    #[cfg(test)]
+    pub(super) fn has_pool(&self) -> bool {
+        self.graph().unwrap().pool.get().is_some()
+    }
+
     fn graph(&self) -> Result<&Graph, String> {
         self.graph
             .get_or_init(|| Graph::decode(&self.key))
@@ -126,6 +169,7 @@ impl Graph {
             raw,
             files,
             imports,
+            declarations: OnceLock::new(),
             pool: OnceLock::new(),
         })
     }
@@ -143,13 +187,21 @@ impl Graph {
         }
         pool.decode_file_descriptor_set(self.raw.clone())
             .map_err(|e| e.to_string())?;
-        check_schema(&pool)?;
         Ok(pool)
     }
 
-    fn pool(&self) -> Result<&DescriptorPool, String> {
-        self.pool
-            .get_or_init(|| self.build())
+    // Check each immutable graph once, including graphs used only by generated
+    // bindings. A direct request for reflection keeps this first decoded pool.
+    fn declarations(&self, reflect: bool) -> Result<&Declarations, String> {
+        self.declarations
+            .get_or_init(|| {
+                let pool = self.build()?;
+                let declarations = Declarations::inspect(&pool)?;
+                if reflect {
+                    let _ = self.pool.set(Ok(pool));
+                }
+                Ok(declarations)
+            })
             .as_ref()
             .map_err(Clone::clone)
     }
@@ -258,14 +310,14 @@ impl Scope {
             }
             Schema::intern(&super::STANDARD.encode(union.encode_to_vec()))
         };
-        let pool = owner.graph().ok()?.pool().ok()?;
+        let declarations = owner.graph().ok()?.declarations(false).ok()?;
         // New extensions can reinterpret unknown fields, even on identical
         // messages. Every extension's defining file must occur in every source.
-        for ext in pool.all_extensions() {
-            let file = ext.parent_file();
+        for &index in &declarations.extensions {
+            let file = declarations.files[index].as_ref();
             if sources
                 .iter()
-                .any(|s| !s.graph().is_ok_and(|g| g.files.contains_key(file.name())))
+                .any(|s| !s.graph().is_ok_and(|g| g.files.contains_key(file)))
             {
                 return None;
             }
@@ -277,33 +329,34 @@ impl Scope {
         &self,
         source: &Arc<Schema>,
         name: &Arc<str>,
+        reflect: bool,
     ) -> Result<Arc<ResolvedMessage>, String> {
         let graph = source.graph()?;
         let owner = self.owners.get(&source.key).unwrap_or(source);
         let physical = owner.graph()?;
-        let pool = physical.pool()?;
-        // Roots are scoped to their physical pool. Even a cached root must
-        // belong to the caller's own portable file set.
+        let declarations = physical.declarations(reflect)?;
+        let canonical = name.strip_prefix('.').unwrap_or(name);
+        let &file = declarations
+            .messages
+            .get(canonical)
+            .ok_or("unknown protobuf message")?;
+        data_message(canonical)?;
+        if !graph.declares(&declarations.files[file]) {
+            return Err("unknown protobuf message".into());
+        }
         let mut roots = physical.roots.lock().map_err(|e| e.to_string())?;
         let root = if let Some(root) = roots.get(name).and_then(Weak::upgrade) {
             root
         } else {
-            let message = pool
-                .get_message_by_name(name)
-                .ok_or("unknown protobuf message")?;
-            data_message(&message)?;
             let root = Arc::new(ResolvedMessage {
-                message,
+                message: OnceLock::new(),
                 plan: OnceLock::new(),
-                _owner: owner.clone(),
+                owner: owner.clone(),
             });
             roots.insert(name.clone(), Arc::downgrade(&root));
             root
         };
         drop(roots);
-        if !graph.declares(root.message.parent_file().name()) {
-            return Err("unknown protobuf message".into());
-        }
         if !Arc::ptr_eq(source, owner) {
             // Generated method signatures and codec shapes can both be fresh
             // copies. Record the successful lookup without exposing the union
