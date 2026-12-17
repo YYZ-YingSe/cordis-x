@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Package creation and verification release each member's private anonymous buffer after use. Hashing, native inspection and staging still consume the same bytes.
+  代码包创建和核验逐项释放私有匿名内存，摘要、原生依赖分析和暂存仍使用同一份内容。
+
 - Independently decoded method and codec signatures reuse successful root checks for the same immutable source and root name. Standalone reflection remains scoped to its own files.
   分别解码的方法签名和编解码器签名可以复用相同不可变来源和根名已经通过的根消息检查。独立反射仍限定在自身文件范围内。
 

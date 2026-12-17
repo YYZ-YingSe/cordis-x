@@ -66,6 +66,28 @@ impl Drop for Files {
     }
 }
 #[test]
+fn member_buffers_cover_empty_files_and_preserve_bytes_across_source_writes() {
+    let files = Files::new();
+    let mut manifest = files.manifest();
+    let path = files.0.join("lib/helper.mjs");
+    for len in [0, 8 * 1024 * 1024 + 13] {
+        let original = vec![42; len];
+        std::fs::write(&path, &original).unwrap();
+        manifest.files[1].sha256 = digest(&original);
+        let reference = manifest.write(&files.0).unwrap();
+        let mut options = files.options();
+        options.max_bytes = len + 5;
+        let prepared = PreparedPackage::prepare(&reference, &options).unwrap();
+        std::fs::write(&path, b"changed").unwrap();
+        assert_eq!(
+            std::fs::read(prepared.root().join("lib/helper.mjs")).unwrap(),
+            original
+        );
+        assert!(options.verify(&reference).is_err());
+    }
+}
+
+#[test]
 fn failed_final_member_discards_the_private_snapshot() {
     let files = Files::new();
     let manifest = files.manifest();

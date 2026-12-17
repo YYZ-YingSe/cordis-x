@@ -22,6 +22,7 @@ futures-util.workspace = true
 sha2 = "0.10"
 tempfile = "3"
 goblin = "0.10"
+memmap2 = "0.9.12"
 notify = { version = "8.2", optional = true }
 
 [lints]

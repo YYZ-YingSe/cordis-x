@@ -95,7 +95,7 @@ impl PackageManifest {
         for (path, kind) in files {
             validate_path(&path)?;
             let bytes =
-                crate::artifact::read_file(&path_string(&root.join(&path))?, remaining.max(1))?;
+                crate::artifact::read_member(&path_string(&root.join(&path))?, remaining.max(1))?;
             remaining = remaining
                 .checked_sub(bytes.len())
                 .ok_or_else(|| err("package exceeds byte limit"))?;
@@ -227,11 +227,12 @@ impl VerifiedPackage {
                 .max_bytes
                 .checked_sub(total)
                 .ok_or_else(|| err("package exceeds byte limit"))?;
-            let bytes = ArtifactRef {
+            let member = ArtifactRef {
                 location: path_string(&path)?,
                 sha256: file.sha256.clone(),
-            }
-            .read_file(remaining.max(1))?;
+            };
+            let bytes = crate::artifact::read_member(&member.location, remaining.max(1))?;
+            member.verify(&bytes)?;
             total = total
                 .checked_add(bytes.len())
                 .ok_or_else(|| err("package size overflow"))?;

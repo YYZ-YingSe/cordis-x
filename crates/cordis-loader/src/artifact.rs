@@ -94,7 +94,25 @@ fn check_size(path: &str, size: u64, max_bytes: usize) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn read_file(path: &str, max_bytes: usize) -> Result<Vec<u8>> {
+/// Package validation borrows one member at a time. An anonymous mapping drops
+/// the pages with the member, even for large native images. Mapping the source
+/// file itself would let concurrent writes affect bytes after verification.
+pub(crate) fn read_member(path: &str, max_bytes: usize) -> Result<memmap2::MmapMut> {
+    let mut file = bounded_file(path, max_bytes)?;
+    let io_error = |e| Error::Artifact(format!("{path}: {e}"));
+    let size = file.get_ref().metadata().map_err(io_error)?.len();
+    check_size(path, size, max_bytes)?;
+    let mut bytes = memmap2::MmapMut::map_anon(size as usize).map_err(io_error)?;
+    file.read_exact(&mut bytes).map_err(io_error)?;
+    if file.read(&mut [0]).map_err(io_error)? != 0 {
+        return Err(Error::Artifact(format!(
+            "{path}: package member grew during read"
+        )));
+    }
+    Ok(bytes)
+}
+
+fn read_file(path: &str, max_bytes: usize) -> Result<Vec<u8>> {
     let mut file = bounded_file(path, max_bytes)?;
     // A length hint avoids geometric growth for native images. Bound the read
     // independently because the file may grow after metadata was obtained.
