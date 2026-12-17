@@ -8,6 +8,9 @@ This file records user-visible changes. Development work is listed under Unrelea
 
 ### Runtime and SDKs / 运行时与 SDK
 
+- Independently decoded method and codec signatures reuse successful root checks for the same immutable source and root name. Standalone reflection remains scoped to its own files.
+  分别解码的方法签名和编解码器签名可以复用相同不可变来源和根名已经通过的根消息检查。独立反射仍限定在自身文件范围内。
+
 - Interface preparation shares reflection indexes across compatible descriptor sets. Portable identity, root membership and extension visibility stay scoped to the original source. Native reflection pools can include other declarations from the same interface.
   同一接口内兼容的描述集共享反射索引。可移植合同身份、根消息与扩展可见性仍由原始来源决定。原生反射池可包含同一接口的其他声明。
 

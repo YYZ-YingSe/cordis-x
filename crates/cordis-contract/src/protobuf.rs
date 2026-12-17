@@ -113,16 +113,12 @@ impl MessageContract {
     /// Physical pool membership is not contract identity. Compare interned
     /// sources and names without scanning descriptor text on each delivery.
     pub fn same_message(&self, other: &Self) -> Result<bool, String> {
-        // An identical source and root have the same schema validity. Generated
-        // type witnesses need no separate pool when the bound side is resolved.
-        // Keep the witness independent so it cannot retain an interface graph.
         if self == other {
-            let known = if other.resolved.get().is_some() {
-                other
-            } else {
-                self
-            };
-            known.resolved()?;
+            if let Some(result) = self.resolved.get().or_else(|| other.resolved.get()) {
+                result.as_ref().map_err(Clone::clone)?;
+            } else if !self.descriptor.has_root(&self.message)? {
+                self.resolved()?;
+            }
             return Ok(true);
         }
         self.resolved()?;
@@ -602,6 +598,37 @@ mod tests {
             serde_json::from_str(r#"{"message":"test.Msg","descriptor":"!invalid!"}"#).unwrap();
         assert!(bad.resolve().is_err());
         assert!(bad.same_message(&bad).is_err());
+    }
+
+    #[test]
+    fn fresh_signatures_reuse_root_checks_without_holding_the_interface_pool() {
+        let base = data_file("Base", "identity");
+        let mut top = data_file("Top", "identity");
+        top.dependency.push(base.name.clone().unwrap());
+        let signature = shape("identity.Base", vec![base.clone()]);
+        let codec = shape("identity.Base", vec![base.clone()]);
+        let missing = shape("identity.Top", vec![base.clone()]);
+        let owner = {
+            let left = shape("identity.Base", vec![base.clone()]);
+            let right = shape("identity.Top", vec![base, top]);
+            let _descriptor = pair(&left, &right).unwrap();
+            assert!(signature.same_message(&codec).unwrap());
+            assert!(signature.resolved.get().is_none());
+            assert!(codec.resolved.get().is_none());
+            Arc::downgrade(&right.descriptor)
+        };
+        assert!(owner.upgrade().is_none());
+        assert!(codec.same_message(&signature).unwrap());
+        assert!(codec.resolved.get().is_none());
+        assert!(missing.same_message(&missing).is_err());
+        assert!(
+            signature
+                .resolve()
+                .unwrap()
+                .parent_pool()
+                .get_message_by_name("identity.Top")
+                .is_none()
+        );
     }
 
     #[test]

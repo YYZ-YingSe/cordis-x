@@ -34,6 +34,8 @@ pub(super) struct Schema {
 
 #[derive(Debug)]
 struct Graph {
+    // Membership proves this source declared a valid data root. Only the
+    // source's own physical pool may supply a descriptor for standalone use.
     roots: Mutex<BTreeMap<Arc<str>, Weak<ResolvedMessage>>>,
     raw: Bytes,
     files: BTreeMap<String, (usize, Bytes)>,
@@ -80,6 +82,11 @@ impl Schema {
 
     pub(super) fn encoded(&self) -> &str {
         &self.key
+    }
+
+    pub(super) fn has_root(&self, name: &str) -> Result<bool, String> {
+        let roots = self.graph()?.roots.lock().map_err(|e| e.to_string())?;
+        Ok(roots.contains_key(name))
     }
 
     fn graph(&self) -> Result<&Graph, String> {
@@ -293,8 +300,20 @@ impl Scope {
             roots.insert(name.clone(), Arc::downgrade(&root));
             root
         };
+        drop(roots);
         if !graph.declares(root.message.parent_file().name()) {
             return Err("unknown protobuf message".into());
+        }
+        if !Arc::ptr_eq(source, owner) {
+            // Generated method signatures and codec shapes can both be fresh
+            // copies. Record the successful lookup without exposing the union
+            // to either copy or keeping the enclosing interface alive.
+            graph
+                .roots
+                .lock()
+                .map_err(|e| e.to_string())?
+                .entry(name.clone())
+                .or_default();
         }
         Ok(root)
     }
